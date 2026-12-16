@@ -61,6 +61,13 @@ public sealed partial class MainWindow
         if (step == WizardStep.Tiny11Core) AddCoreExtras(host);
     }
 
+    private static bool IsInside(DependencyObject source, DependencyObject ancestor)
+    {
+        for (DependencyObject? current = source; current is not null; current = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(current))
+            if (ReferenceEquals(current, ancestor)) return true;
+        return false;
+    }
+
     private CheckBox? coreRiskConsent;
 
     /// <summary>
@@ -79,16 +86,30 @@ public sealed partial class MainWindow
             Foreground = Resource<Brush>("TextFillColorSecondaryBrush") });
         text.Children.Add(new TextBlock { Text = choice.TechnicalDetail, Style = Resource<Style>("CaptionTextBlockStyle"),
             Foreground = Resource<Brush>("TextFillColorTertiaryBrush") });
+        // The checkbox has no content of its own, so its glyph is always vertically centred beside the title block.
         var box = new CheckBox
         {
-            Content = text, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            VerticalContentAlignment = VerticalAlignment.Center, MinWidth = 0, Padding = new Thickness(8, 0, 0, 0), Tag = choice
+            VerticalAlignment = VerticalAlignment.Center, MinWidth = 0, Padding = new Thickness(0), Tag = choice
         };
         box.SetBinding(Microsoft.UI.Xaml.Controls.Primitives.ToggleButton.IsCheckedProperty,
             new Binding { Source = choice, Path = new PropertyPath(nameof(OptionChoice.Selected)), Mode = BindingMode.TwoWay });
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, choice.Title);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(box, choice.Description);
-        var row = new Border { Style = Resource<Style>("OptionRowCard"), Child = box };
+        var layout = new Grid { ColumnSpacing = 12 };
+        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Grid.SetColumn(text, 1);
+        text.VerticalAlignment = VerticalAlignment.Center;
+        layout.Children.Add(box);
+        layout.Children.Add(text);
+        // The whole row toggles the checkbox.
+        layout.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        layout.Tapped += (_, args) =>
+        {
+            if (args.OriginalSource is DependencyObject source && IsInside(source, box)) return;
+            box.IsChecked = box.IsChecked != true;
+        };
+        var row = new Border { Style = Resource<Style>("OptionRowCard"), Child = layout };
         return row;
     }
 

@@ -66,7 +66,7 @@ public static class PolicyCatalog
             case "oobe":
                 Machine(@"Policies\Microsoft\Windows\OOBE", "DisablePrivacyExperience", 1);
                 User(@"Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement", "ScoobeSystemSettingEnabled", 0);
-                User(content, "SubscribedContent-310093Enabled", 0);
+                // SubscribedContent-310093Enabled is owned by "ads".
                 User(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "TaskbarMn", 0);
                 Machine(@"Policies\Microsoft\Windows\Windows Chat", "ChatIcon", 3);
                 break;
@@ -108,15 +108,14 @@ public static class PolicyCatalog
                 break;
             case "gs-taskbar":
                 User(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "ShowTaskViewButton", 0);
-                User(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "TaskbarDa", 0);
-                User(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "TaskbarMn", 0);
+                // TaskbarDa is a protected taskbar preference: writing it offline failed with access denied (Win32 5)
+                // on Windows 11 build 26300. Widgets are hidden by the "widgets" policy (AllowNewsAndInterests) instead.
                 User(@"Software\Microsoft\Windows\CurrentVersion\Search", "SearchboxTaskbarMode", 1);
                 break;
             case "gs-start-web":
                 User(@"Software\Microsoft\Windows\CurrentVersion\Search", "BingSearchEnabled", 0);
                 User(@"Software\Microsoft\Windows\CurrentVersion\Search", "CortanaConsent", 0);
                 User(@"Software\Microsoft\Windows\CurrentVersion\SearchSettings", "IsDynamicSearchBoxEnabled", 0);
-                User(content, "SystemPaneSuggestionsEnabled", 0);
                 User(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_IrisRecommendations", 0);
                 break;
             case "gs-visual-performance":

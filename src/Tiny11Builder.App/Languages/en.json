@@ -809,6 +809,8 @@
     "Scale.Auto": "Auto (Windows scaling)",
     "Risk.FooterConsent": "I accept the risk of the ticked security-weakening or direct-removal options.",
     "Risk.NeededFor": "Risk acceptance needed for:",
-    "Risk.IndividualRemovals": "individual component removals"
+    "Risk.IndividualRemovals": "individual component removals",
+    "Progress.StagedForFirstBoot": "Staged for first boot",
+    "Progress.SetupBootImage": "Setup boot image"
   }
 }

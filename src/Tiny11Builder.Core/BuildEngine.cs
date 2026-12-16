@@ -316,6 +316,7 @@ public sealed partial class BuildEngine
                 DismClient.ParseApps(await dism.RunAsync(token, $"/Image:{mount}", "/Get-ProvisionedAppxPackages").ConfigureAwait(false)) : [];
             foreach (var locked in apps.Where(app => LockedComponents.IsLockedApp(app.PackageName) && appOptions.Any(option => CleanupCatalog.MatchesApp(option, app))))
                 throw LockedComponents.Refuse([$"App removal matched locked package {locked.PackageName}."]);
+            session.ProvisionedApps = apps;
             var appsToRemove = apps.Where(app => appOptions.Any(option => CleanupCatalog.MatchesApp(option, app)))
                 .DistinctBy(app => app.PackageName).ToArray();
             foreach (var app in appsToRemove) tracking.Plan("app:" + app.PackageName, "Remove apps", $"Remove {app.DisplayName} ({app.PackageName})");
@@ -329,7 +330,7 @@ public sealed partial class BuildEngine
                     () => dism.RunAsync(token, $"/Image:{mount}", "/Remove-ProvisionedAppxPackage", $"/PackageName:{app.PackageName}")).ConfigureAwait(false);
             Stage("Optional features", "Detecting actual features and capabilities; unavailable choices are reported, not guessed.");
             var featureOptions = CleanupCatalog.Options.Where(o => o.Kind == OptionKind.Feature && recipe.SelectedOptions.Contains(o.Id)).ToArray();
-            var capabilityOptions = CleanupCatalog.Options.Where(o => o.Kind == OptionKind.Capability && recipe.SelectedOptions.Contains(o.Id)).ToArray();
+            var capabilityOptions = CleanupCatalog.Options.Where(o => (o.Kind == OptionKind.Capability || o.Id == "t11-media-features") && recipe.SelectedOptions.Contains(o.Id)).ToArray();
             IReadOnlyDictionary<string, string> features = featureOptions.Length > 0 ?
                 prefetchedFeatures is not null && servicingActions.Length == 0 ? prefetchedFeatures :
                     DismClient.ParseFeatures(await dism.RunAsync(token, $"/Image:{mount}", "/Get-Features").ConfigureAwait(false)) :
@@ -337,14 +338,15 @@ public sealed partial class BuildEngine
             IReadOnlyList<ImageInventoryItem> capabilities = capabilityOptions.Length > 0 ?
                 ImageInventory.ParseIdentityStates(await dism.RunAsync(token, $"/Image:{mount}", "/Get-Capabilities").ConfigureAwait(false),
                     "Capability Identity", ImageItemKind.Capability) : [];
+            session.FeatureStates = features;
             var featureNames = featureOptions.SelectMany(o => o.Targets).Where(features.ContainsKey).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             var removalCapabilities = capabilities.Where(c => c.Detail.Equals("Installed", StringComparison.OrdinalIgnoreCase) &&
-                capabilityOptions.Any(o => o.Targets.Any(p => c.Identity.StartsWith(p + ".", StringComparison.OrdinalIgnoreCase) ||
+                capabilityOptions.Any(o => CapabilityTargets(o).Any(p => c.Identity.StartsWith(p + ".", StringComparison.OrdinalIgnoreCase) ||
                                                              c.Identity.StartsWith(p + "~", StringComparison.OrdinalIgnoreCase))))
                 .DistinctBy(c => c.Identity, StringComparer.OrdinalIgnoreCase).ToArray();
             foreach (var pending in capabilities.Where(c =>
                          new RemovalVerification(c.Identity, c.Detail, DismClient.ClassifyCapabilityState(c.Detail)).Deferred &&
-                         capabilityOptions.Any(o => o.Targets.Any(p => c.Identity.StartsWith(p + ".", StringComparison.OrdinalIgnoreCase) ||
+                         capabilityOptions.Any(o => CapabilityTargets(o).Any(p => c.Identity.StartsWith(p + ".", StringComparison.OrdinalIgnoreCase) ||
                                                                     c.Identity.StartsWith(p + "~", StringComparison.OrdinalIgnoreCase)))))
             {
                 var outcome = new RemovalVerification(pending.Identity, pending.Detail, RemovalProof.Pending);
@@ -385,9 +387,9 @@ public sealed partial class BuildEngine
                         () => dism.RunAsync(token, $"/Image:{mount}", "/Disable-Feature", $"/FeatureName:{feature}", "/Remove", "/NoRestart")).ConfigureAwait(false);
             foreach (var option in capabilityOptions)
             {
-                if (!session.Capabilities.Any(c => option.Targets.Any(p => c.Name.StartsWith(p + ".", StringComparison.OrdinalIgnoreCase) ||
+                if (!session.Capabilities.Any(c => CapabilityTargets(option).Any(p => c.Name.StartsWith(p + ".", StringComparison.OrdinalIgnoreCase) ||
                                                                          c.Name.StartsWith(p + "~", StringComparison.OrdinalIgnoreCase))) &&
-                    !removalCapabilities.Any(c => option.Targets.Any(p => c.Identity.StartsWith(p + ".", StringComparison.OrdinalIgnoreCase) ||
+                    !removalCapabilities.Any(c => CapabilityTargets(option).Any(p => c.Identity.StartsWith(p + ".", StringComparison.OrdinalIgnoreCase) ||
                                                                          c.Identity.StartsWith(p + "~", StringComparison.OrdinalIgnoreCase))))
                     tracking.Skip("missing-capability:" + option.Id, "Optional features", option.Title, "No matching installed capability");
             }
@@ -426,7 +428,10 @@ public sealed partial class BuildEngine
             File.WriteAllText(Path.Combine(staging, "autounattend.xml"), UnattendBuilder.Create(image, recipe));
             Stage("Advanced payloads", "Applying original-builder and expert payload removals to the offline copy only.");
             if (RemovesComponentPayloads(recipe)) await EnsureNoPendingOperationsAsync(session, token).ConfigureAwait(false);
-            imageOperations.RemoveOriginalFiles(mount, image.Architecture, OriginalFileOptions(session), Log, recipe.TurboMode);
+            var fileOptions = OriginalFileOptions(session);
+            session.EdgeRetained = recipe.SelectedOptions.Contains("edge-files") && !fileOptions.Contains("edge-files");
+            RecordFilePresence(session, mount, fileOptions);
+            imageOperations.RemoveOriginalFiles(mount, image.Architecture, fileOptions, Log, recipe.TurboMode);
             if (recipe.Flavor == BuildFlavor.Core)
             {
                 Stage("Core pruning", "Trimming Core component payloads and recovery files.");
@@ -440,6 +445,7 @@ public sealed partial class BuildEngine
                 foreach (var item in session.Cleanup.Where(item => item.State == BuildOperationState.Skipped))
                     tracking.Skip("cleanup:" + item.Path, "Redundant data", $"Clean {item.Path}", item.Detail);
             }
+            RecordOptionOutcomes(session);
             Stage("Commit", "Committing the modified working image.");
             await dism.RunAsync(token, "/Unmount-Image", $"/MountDir:{mount}", "/Commit", "/CheckIntegrity").ConfigureAwait(false);
             session.Mounted = false;
@@ -576,3 +582,4 @@ public sealed partial class BuildEngine
         if (File.Exists(file)) File.Delete(file);
     }
 }
+

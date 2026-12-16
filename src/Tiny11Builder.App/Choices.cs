@@ -75,7 +75,8 @@ public sealed class BuildStageBoard
 {
     public BuildStageChoice[] Stages { get; } =
     [
-        new("Prepare media", "\uE8B7"), new("Export and mount", "\uE7C5"), new("Updates and removals", "\uE74D"),
+        new("Prepare media", "\uE8B7"), new("Export and mount", "\uE7C5"), new("Updates and removals", "\uE74D"), new("Ghost Spectre features", "\uE7C3"), new("Tiny11 Core features", "\uE90F"),
+        new("Setup boot image", "\uE7B8"),
         new("Commit image", "\uE74E"), new("Compress image", "\uE8B9"), new("Create ISO", "\uE958"), new("Verify output", "\uE73E")
     ];
 
@@ -292,7 +293,9 @@ public sealed class BuildOperationChoice(string id, string title, string stage) 
         get => state;
         set { if (Set(ref state, value)) Refresh(); }
     }
-    public string Status => UiText.Get(State switch
+    public string Status => State == BuildOperationState.Completed && FullDetail.StartsWith("Staged for first boot", StringComparison.Ordinal)
+        ? UiText.GetOrEnglish("Progress.StagedForFirstBoot", "Staged for first boot")
+        : UiText.Get(State switch
     {
         BuildOperationState.Running => "Progress.InProgress", BuildOperationState.Completed => "Progress.Done",
         BuildOperationState.Skipped => "Progress.Skipped", BuildOperationState.Failed => "Progress.Failed",

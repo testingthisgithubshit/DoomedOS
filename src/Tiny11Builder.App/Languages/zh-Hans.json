@@ -809,6 +809,8 @@
     "Scale.Auto": "自动（Windows 缩放）",
     "Risk.FooterConsent": "我接受已勾选的削弱安全性或直接移除选项的风险。",
     "Risk.NeededFor": "以下项目需要接受风险：",
-    "Risk.IndividualRemovals": "单独的组件移除"
+    "Risk.IndividualRemovals": "单独的组件移除",
+    "Progress.StagedForFirstBoot": "已暂存，首次启动时执行",
+    "Progress.SetupBootImage": "安装启动镜像"
   }
 }

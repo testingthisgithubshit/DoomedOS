@@ -43,6 +43,12 @@ public sealed partial class BuildEngine
         public List<RemovalVerification> Capabilities { get; } = [];
         public ResumeCheckpoint? Checkpoint { get; set; }
         public List<string> Warnings { get; } = [];
+        // Per-option progress: what the pipeline saw, turned into one status row per ticked option before Commit.
+        public IReadOnlyList<ProvisionedApp> ProvisionedApps { get; set; } = [];
+        public IReadOnlyDictionary<string, string> FeatureStates { get; set; } = new Dictionary<string, string>();
+        public Dictionary<string, bool> FilePresence { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public bool EdgeRetained { get; set; }
+        public bool OptionRowsRecorded { get; set; }
         public TimeSpan TotalActive => PriorActive + Elapsed.Elapsed;
 
         public void Log(string text) => Tracking.Output(text);
@@ -201,6 +207,7 @@ public sealed partial class BuildEngine
             SetupInstaller.ApplyLegacy(s.Mount, s.Log);
         if (SetupMenu.Selected(s.Recipe))
             SetupMenu.Write(s.Mount, SetupInstaller.RequiresLegacy(s.Recipe), s.Log);
+            RecordSetupMenuOutcome(s, applied: true);
         await s.Dism.RunAsync(token, "/Unmount-Image", $"/MountDir:{s.Mount}", "/Commit").ConfigureAwait(false);
         s.Mounted = false;
         Digest.RequireCompleteWim(privateBoot, "The edited Windows Setup image");
@@ -447,6 +454,7 @@ public sealed partial class BuildEngine
                 OptionalFeatures = s.Features, Capabilities = s.Capabilities,
                 Updates = s.Updates, UpdatePackageStates = s.UpdatePackageStates,
                 Resumed = s.ResumedFrom is not null, ResumedFrom = s.ResumedFrom,
+                OptionsBySection = OptionSummary(s),
                 Output = recipe.OutputPath, Sha256 = sha, BootValidated = false, OperationLog = "operations.json",
                 TimingLog = "timings.json", OutputBytes = isoBytes, Warnings = s.Warnings.ToArray(),
                 Notes = new[] { "Consult build.log for every applied, missing or failed operation.",
