@@ -200,7 +200,7 @@ internal sealed class BuildOperationTracker(IProgress<BuildProgress>? progress, 
     public void Complete(string id, string? detail)
     {
         if (!operations.ContainsKey(id)) throw new InvalidOperationException("Complete needs a planned operation: " + id);
-        Publish(id, BuildOperationState.Running);
+        lock (gate) durations.TryAdd(id, 0);   // recorded, not timed: it took no time of its own
         Publish(id, BuildOperationState.Completed, detail);
     }
 

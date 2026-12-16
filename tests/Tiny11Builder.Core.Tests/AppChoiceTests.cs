@@ -327,10 +327,9 @@ public sealed class AppChoiceTests
     public async Task A_refused_registry_value_fails_only_its_option_and_the_build_still_finishes()
     {
         using var fixture = new BuildFixture();
-        var option = fixture.Recipe.SelectedOptions.FirstOrDefault(id => PolicyCatalog.ForOption(id).Count > 0);
-        Assert.NotNull(option);
-        fixture.Registry.RefuseOption = option;
-        var run = await RunAsync(fixture, fixture.Recipe);
+        var recipe = fixture.Recipe with { SelectedOptions = [.. fixture.Recipe.SelectedOptions.Append("ads").Distinct()] };
+        fixture.Registry.RefuseOption = "ads";
+        var run = await RunAsync(fixture, recipe);
         Assert.Null(run.Error);
         Assert.Contains(run.Board.Stages.SelectMany(s => s.Operations), o => o.State == BuildOperationState.Failed);
     }
