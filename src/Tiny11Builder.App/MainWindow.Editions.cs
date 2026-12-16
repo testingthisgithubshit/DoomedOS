@@ -46,7 +46,7 @@ public sealed partial class MainWindow
                 list.Children.Add(new TextBlock { Text = category, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 6, 0, 0) });
                 foreach (var option in group)
                 {
-                    var title = options.FirstOrDefault(choice => choice.Option.Id == option.Id)?.Title ?? option.Title;
+                    var title = options.FirstOrDefault(choice => choice.Option.Id == option.Id)?.Title ?? OptionPresentation.ActionTitle(option);
                     list.Children.Add(new TextBlock { Text = "• " + title, FontSize = 12, TextWrapping = TextWrapping.Wrap });
                 }
             }
@@ -80,7 +80,6 @@ public sealed partial class MainWindow
         var recipe = edition.CreateRecipe();
         applyingMode = true;
         ModeChoice.SelectedIndex = (int)BuildMode.Custom;
-        CustomCoreCheck.IsOn = false;
         RecipeSelection.ApplyGroups(options, recipe.SelectedOptions);
         applyingMode = false;
         LocalAccountCheck.IsOn = recipe.PreferLocalAccount;

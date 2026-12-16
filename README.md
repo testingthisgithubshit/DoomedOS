@@ -39,77 +39,77 @@ The editions are nested (Compact ⊂ Superlite ⊂ Barebones). None of them enab
 
 | Change | Barebones | Compact | Superlite |
 | --- | :---: | :---: | :---: |
-| Copilot apps (`copilot-app`) | yes | yes | yes |
-| New Outlook and Mail (`outlook`) | yes | yes | yes |
-| Teams (`teams`) | yes | yes | yes |
-| Xbox and gaming overlays (`xbox`) | yes |  | yes |
-| News, weather and Bing apps (`news-weather`) | yes | yes | yes |
-| Microsoft 365 promotions (`office-promos`) | yes | yes | yes |
-| Clipchamp (`clipchamp`) | yes | yes | yes |
-| Solitaire (`solitaire`) | yes | yes | yes |
-| Phone Link and cross-device apps (`phone`) | yes |  | yes |
-| Feedback, tips and help (`feedback`) | yes | yes | yes |
-| Dev Home and Power Automate (`devhome`) | yes | yes | yes |
-| People, To Do, Family and Skype (`social`) | yes | yes | yes |
-| Maps and Mixed Reality (`maps`) | yes | yes | yes |
-| Media Player and Movies (`media`) | yes |  | yes |
-| Clock, Recorder and Sticky Notes (`utilities`) | yes |  | yes |
-| Quick Assist (`quickassist`) | yes |  | yes |
-| Paint, 3D Viewer and OneNote (`paint`) | yes |  | yes |
-| Camera (`camera`) | yes |  | yes |
-| Windows Terminal (`terminal`) | yes |  | yes |
-| OEM promotional apps (`oem`) | yes | yes | yes |
-| Remove Edge (keep WebView2) (`edge-files`) | yes |  | yes |
+| Remove Copilot apps (`copilot-app`) | yes | yes | yes |
+| Remove New Outlook and Mail (`outlook`) | yes | yes | yes |
+| Remove Teams (`teams`) | yes | yes | yes |
+| Remove Xbox apps and gaming overlays (`xbox`) | yes |  | yes |
+| Remove News, weather and Bing apps (`news-weather`) | yes | yes | yes |
+| Remove Microsoft 365 promotions (`office-promos`) | yes | yes | yes |
+| Remove Clipchamp (`clipchamp`) | yes | yes | yes |
+| Remove Solitaire (`solitaire`) | yes | yes | yes |
+| Remove Phone Link and cross-device apps (`phone`) | yes |  | yes |
+| Remove Feedback, tips and help (`feedback`) | yes | yes | yes |
+| Remove Dev Home and Power Automate (`devhome`) | yes | yes | yes |
+| Remove People, To Do, Family and Skype (`social`) | yes | yes | yes |
+| Remove Maps and Mixed Reality (`maps`) | yes | yes | yes |
+| Remove Media Player and Movies (`media`) | yes |  | yes |
+| Remove Clock, Recorder and Sticky Notes (`utilities`) | yes |  | yes |
+| Remove Quick Assist (`quickassist`) | yes |  | yes |
+| Remove Paint, 3D Viewer and OneNote (`paint`) | yes |  | yes |
+| Remove Camera (`camera`) | yes |  | yes |
+| Remove Windows Terminal (`terminal`) | yes |  | yes |
+| Remove OEM promotional apps (`oem`) | yes | yes | yes |
+| Remove Edge browser files (WebView2 kept) (`edge-files`) | yes |  | yes |
 | Remove OneDrive setup binaries (`onedrive-files`) | yes | yes | yes |
-| Speech, OCR and handwriting payloads (`language-extras`) | yes |  |  |
-| Retired accessories and wallpaper payloads (`legacy-capabilities`) | yes |  |  |
-| XPS printing (`xps`) | yes | yes | yes |
-| Work Folders (`workfolders`) | yes | yes | yes |
-| Legacy Internet Explorer (`legacy`) | yes | yes | yes |
-| Recall optional feature (`recall-feature`) | yes | yes | yes |
-| Ads, recommendations and sponsored apps (`ads`) | yes | yes | yes |
-| Optional diagnostics and personalization (`privacy`) | yes | yes | yes |
-| Disable Copilot and Recall (`copilot`) | yes | yes | yes |
-| Widgets and taskbar feeds (`widgets`) | yes | yes | yes |
-| Web search and search highlights (`search`) | yes | yes | yes |
-| OneDrive sync and backup prompts (`onedrive`) | yes | yes | yes |
-| Edge first-run and promotional UI (`edge`) | yes | yes | yes |
-| Setup privacy and finish-setting-up nags (`oobe`) | yes | yes | yes |
-| Component cleanup (`cleanup`) | yes | yes | yes |
-| Disable reserved storage (`reserved-storage`) | yes |  |  |
-| Microsoft Store (`gs-store`) | yes |  | yes |
-| Calculator, Notepad, Photos and Snipping Tool (`gs-inbox-tools`) | yes |  | yes |
-| Widgets board app (`gs-widgets-app`) | yes |  | yes |
-| Cross Device Experience Host (`gs-crossdevice`) | yes |  | yes |
-| Web Media Extensions (`gs-web-media`) | yes |  | yes |
-| Xbox identity provider (`t11-gaming-identity`) | yes |  | yes |
-| Hyper-V (`t11-hyperv`) | yes |  |  |
-| Windows Sandbox (`t11-sandbox`) | yes |  |  |
-| Legacy Windows Media Player feature (`t11-media-features`) | yes |  |  |
-| SMB 1.0 and legacy components (`t11-smb1-and-legacy`) | yes | yes | yes |
-| Telemetry services and feedback prompts (`t11-telemetry`) | yes | yes | yes |
-| Telemetry scheduled tasks (`t11-telemetry-tasks`) | yes | yes | yes |
-| Block silent reinstall of Outlook, Dev Home and Chat (`gs-consumer-reinstall`) | yes | yes | yes |
-| File Explorer: extensions, This PC, no recent items (`gs-explorer`) | yes | yes | yes |
-| Classic right-click menu (`gs-context-menu`) | yes | yes | yes |
-| Clean taskbar (`gs-taskbar`) | yes | yes | yes |
-| Start menu: no Bing results or suggestions (`gs-start-web`) | yes | yes | yes |
-| Visual effects: best performance (`gs-visual-performance`) | yes |  | yes |
-| Game DVR background recording (`gs-gamedvr`) | yes | yes | yes |
-| Windows Error Reporting uploads (`gs-error-reporting`) | yes | yes | yes |
-| Remove startup app delay (`gs-startup-delay`) | yes | yes | yes |
-| Fast Startup off (`gs-fast-startup-off`) | yes |  |  |
-| No driver updates through Windows Update (`gs-wu-drivers-off`) | yes |  |  |
-| Disable rarely used services (`gs-services-trim`) | yes |  | yes |
-| DoomedOS Toolbox (Ghost Toolbox replacement) (`gs-toolbox`) | yes | yes | yes |
-| Update Defender signatures at first boot (`sec-defender-signatures`) | yes | yes | yes |
+| Remove Speech, OCR and handwriting payloads (`language-extras`) | yes |  |  |
+| Remove Retired accessories and wallpaper payloads (`legacy-capabilities`) | yes |  |  |
+| Remove XPS printing (`xps`) | yes | yes | yes |
+| Remove Work Folders (`workfolders`) | yes | yes | yes |
+| Remove Legacy Internet Explorer (`legacy`) | yes | yes | yes |
+| Remove Recall optional feature (`recall-feature`) | yes | yes | yes |
+| Turn off Ads, recommendations and sponsored apps (`ads`) | yes | yes | yes |
+| Turn off Optional diagnostics and personalization (`privacy`) | yes | yes | yes |
+| Turn off Copilot and Recall (`copilot`) | yes | yes | yes |
+| Turn off Widgets and taskbar feeds (`widgets`) | yes | yes | yes |
+| Turn off Web search and search highlights (`search`) | yes | yes | yes |
+| Turn off OneDrive sync and backup prompts (`onedrive`) | yes | yes | yes |
+| Turn off Edge first-run and promotional UI (`edge`) | yes | yes | yes |
+| Turn off Setup privacy and finish-setting-up nags (`oobe`) | yes | yes | yes |
+| Turn off superseded component versions (component cleanup) (`cleanup`) | yes | yes | yes |
+| Turn off reserved storage (`reserved-storage`) | yes |  |  |
+| Remove Microsoft Store (`gs-store`) | yes |  | yes |
+| Remove Calculator, Notepad, Photos and Snipping Tool (`gs-inbox-tools`) | yes |  | yes |
+| Remove Widgets board app (`gs-widgets-app`) | yes |  | yes |
+| Remove Cross Device Experience Host (`gs-crossdevice`) | yes |  | yes |
+| Remove Web Media Extensions (`gs-web-media`) | yes |  | yes |
+| Remove Xbox identity provider (`t11-gaming-identity`) | yes |  | yes |
+| Remove Hyper-V (`t11-hyperv`) | yes |  |  |
+| Remove Windows Sandbox (`t11-sandbox`) | yes |  |  |
+| Remove Legacy Windows Media Player feature (`t11-media-features`) | yes |  |  |
+| Remove SMB 1.0 and legacy components (`t11-smb1-and-legacy`) | yes | yes | yes |
+| Turn off Telemetry services and feedback prompts (`t11-telemetry`) | yes | yes | yes |
+| Turn off Telemetry scheduled tasks (`t11-telemetry-tasks`) | yes | yes | yes |
+| Turn off silent reinstall of Outlook, Dev Home and Chat (`gs-consumer-reinstall`) | yes | yes | yes |
+| Turn off Explorer extras (show file extensions, open This PC, hide recent items) (`gs-explorer`) | yes | yes | yes |
+| Use Classic right-click menu (`gs-context-menu`) | yes | yes | yes |
+| Use Clean taskbar (`gs-taskbar`) | yes | yes | yes |
+| Turn off Bing results and suggestions in Start (`gs-start-web`) | yes | yes | yes |
+| Turn off visual effects (best performance) (`gs-visual-performance`) | yes |  | yes |
+| Turn off Game DVR background recording (`gs-gamedvr`) | yes | yes | yes |
+| Turn off Windows Error Reporting uploads (`gs-error-reporting`) | yes | yes | yes |
+| Turn off startup app delay (`gs-startup-delay`) | yes | yes | yes |
+| Turn off Fast Startup (`gs-fast-startup-off`) | yes |  |  |
+| Turn off driver updates through Windows Update (`gs-wu-drivers-off`) | yes |  |  |
+| Turn off rarely used services (`gs-services-trim`) | yes |  | yes |
+| Add DoomedOS Toolbox (Ghost Toolbox replacement) (`gs-toolbox`) | yes | yes | yes |
+| Add Defender signature update at first boot (`sec-defender-signatures`) | yes | yes | yes |
 
 </details>
 
 ## Using it
 
 ### GUI
-Run `DoomedOS.exe`, pick an edition (or Custom), then choose a Windows ISO. Tiny11 Core is not in the app (see Locked components). The fork's extra choices are in Custom under these categories: *Fork: Tiny11 extras*, *Fork: Ghost Spectre extras*, *Fork: post-install*, *Fork: installer* and *Fork: security-weakening (off by default)*. **About** in the sidebar shows the version and the upstream attribution.
+Run `DoomedOS.exe`, pick an edition (or Custom), then choose a Windows ISO, and fine-tune on **Choose changes**, **Ghost Spectre features** and **Tiny11 Core features**. Every tick means "apply this change"; unticked keeps Windows as is. The fork's extra choices are in Custom under these categories: *Fork: Tiny11 extras*, *Fork: Ghost Spectre extras*, *Fork: post-install*, *Fork: installer* and *Fork: security-weakening (off by default)*. **About** in the sidebar shows the version and the upstream attribution.
 
 ### Command line / config file
 ```

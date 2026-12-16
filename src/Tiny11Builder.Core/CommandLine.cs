@@ -17,7 +17,7 @@ public static class CommandLine
     private const string HelpTemplate = """
         {exe}                        start the GUI
         {exe} --help                 this help
-        {exe} --list-features [--json]
+        {exe} --list-features [--json]   also --list-options: verb-first titles grouped by step and action
         {exe} --list-locked          components that can never be removed
         {exe} --list-editions           barebones, compact, superlite (the main-screen editions)
         {exe} --list-profiles
@@ -120,6 +120,7 @@ public static class CommandLine
                 case "help": case "h": case "?":
                     output.WriteLine(HelpText);
                     return Ok;
+                case "list-options":
                 case "list-features":
                     ListFeatures(output, parsed.Json);
                     return Ok;
@@ -189,17 +190,36 @@ public static class CommandLine
         {
             output.WriteLine(JsonSerializer.Serialize(visible.Select(o => new
             {
-                o.Id, o.Title, o.Description, o.Category, Kind = o.Kind.ToString(),
+                o.Id, o.Title, ActionTitle = OptionPresentation.ActionTitle(o), Step = OptionPresentation.StepOf(o).ToString(),
+                ActionGroup = OptionPresentation.GroupOf(o).ToString(), o.Description, o.Category, Kind = o.Kind.ToString(),
                 Origin = o.Origin.Length > 0 ? o.Origin : "Tiny11 (upstream builder)",
                 o.WeakensSecurity, InTiny11Preset = tiny11.Contains(o.Id), o.CustomOnly
             }), new JsonSerializerOptions { WriteIndented = true }));
             return;
         }
+        foreach (var step in Enum.GetValues<WizardStep>())
+        {
+            output.WriteLine("== " + OptionPresentation.StepTitleEnglish(step));
+            var inStep = visible.Where(o => OptionPresentation.StepOf(o) == step).ToArray();
+            foreach (var group in Enum.GetValues<OptionGroup>())
+            {
+                var members = inStep.Where(o => OptionPresentation.GroupOf(o) == group).ToArray();
+                if (members.Length == 0) continue;
+                output.WriteLine("  " + OptionPresentation.GroupTitleEnglish(group));
+                foreach (var o in members)
+                    output.WriteLine($"    {(o.WeakensSecurity ? "!" : " ")} {o.Id,-26} {OptionPresentation.ActionTitle(o)}  [{o.Category}; {(o.Origin.Length > 0 ? o.Origin : "upstream")}]");
+            }
+            if (step == WizardStep.Tiny11Core)
+                foreach (var item in OptionPresentation.LockedCoreItems)
+                    output.WriteLine($"    [locked] {item.Id,-26} {item.Title}  (Locked: kept in DoomedOS)");
+        }
+        output.WriteLine();
+        output.WriteLine("By category:");
         foreach (var group in visible.GroupBy(o => o.Category))
         {
             output.WriteLine(group.Key);
             foreach (var o in group)
-                output.WriteLine($"  {(o.WeakensSecurity ? "!" : " ")} {o.Id,-26} {o.Title}" +
+                output.WriteLine($"  {(o.WeakensSecurity ? "!" : " ")} {o.Id,-26} {OptionPresentation.ActionTitle(o)}" +
                                  $"  [{(o.Origin.Length > 0 ? o.Origin : "upstream")}{(tiny11.Contains(o.Id) ? ", in Tiny11 preset" : "")}]");
         }
         output.WriteLine();

@@ -96,7 +96,7 @@ public static class Editions
         text.AppendLine("| Change | " + string.Join(" | ", All.Select(e => e.Name)) + " |");
         text.AppendLine("| --- |" + string.Concat(All.Select(_ => " :---: |")));
         foreach (var option in rows)
-            text.AppendLine($"| {option.Title} (`{option.Id}`) | " +
+            text.AppendLine($"| {OptionPresentation.ActionTitle(option)} (`{option.Id}`) | " +
                 string.Join(" | ", All.Select(e => e.CreateRecipe().SelectedOptions.Contains(option.Id) ? "yes" : "")) + " |");
         return text.ToString();
     }

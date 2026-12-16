@@ -125,6 +125,7 @@ public sealed partial class MainWindow : Window
         ApplyContrast();
         ApplyMode();
         FilterOptions();
+        BuildStepLists();
         GoStep(0);
         var args = Environment.GetCommandLineArgs();
         var restoreIndex = Array.IndexOf(args, "--restore");
@@ -165,10 +166,11 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private FrameworkElement[] Panels => [WelcomePanel, SourcePanel, CleanupPanel, SettingsPanel, ReviewPanel, BuildPanel];
+    private const int ReviewStep = 6, BuildStep = 7;
+    private FrameworkElement[] Panels => [WelcomePanel, SourcePanel, CleanupPanel, GhostPanel, CorePanel, SettingsPanel, ReviewPanel, BuildPanel];
     private BuildMode SelectedMode => (BuildMode)ModeChoice.SelectedIndex;
     private bool UsesCore => SelectedMode == BuildMode.Tiny11Core ||
-        (SelectedMode == BuildMode.Custom && CustomCoreCheck.IsOn);
+        false; // Core flavour is locked; the Tiny11 Core features step offers only the safe Core-style options.
     private static string HostArchitecture => RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "arm64" : "x64";
 
     private void OnContentSizeChanged(object sender, SizeChangedEventArgs args) => UpdateWelcomeLayout();
@@ -260,7 +262,7 @@ public sealed partial class MainWindow : Window
         };
         NextButton.IsEnabled = !busy && canAdvance;
         // After a build stops, the primary action says what it will do: start over, or continue the resume.
-        var retry = step == 5 && !completed && stoppedRun is not null;
+        var retry = step == BuildStep && !completed && stoppedRun is not null;
         var actionLabel = completed ? "Build another" : retry ? (stoppedRun == OperationKind.Resume ? "Resume again" : "Build again") : step switch
         {
             0 => "Start", 1 => "Next", 2 => "Next", 3 => "Review", 4 => "Continue", _ => "Build"
@@ -290,7 +292,7 @@ public sealed partial class MainWindow : Window
         ResumeButton.IsEnabled = !busy;
         ThemeChoice.IsEnabled = !busy && !HighContrast;
         // Advisory only: the checkpoint file's presence decides whether to offer Resume; the engine verifies it.
-        ResumeRunButton.Visibility = !busy && step == 5 && !completed && stoppedRun == OperationKind.Build && stoppedHasCheckpoint ?
+        ResumeRunButton.Visibility = !busy && step == BuildStep && !completed && stoppedRun == OperationKind.Build && stoppedHasCheckpoint ?
             Visibility.Visible : Visibility.Collapsed;
         CancelButton.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         CancelButton.IsEnabled = busy && !cancelRequested;
@@ -302,8 +304,8 @@ public sealed partial class MainWindow : Window
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(CancelButton, copy.Hint);
             ToolTipService.SetToolTip(CancelButton, copy.Hint);
         }
-        CancelHint.Visibility = busy && step == 5 && (running is OperationKind.Build or OperationKind.Resume) ? Visibility.Visible : Visibility.Collapsed;
-        ContentScroller.IsEnabled = !busy || (step == 5 && running is OperationKind.Build or OperationKind.Resume);
+        CancelHint.Visibility = busy && step == BuildStep && (running is OperationKind.Build or OperationKind.Resume) ? Visibility.Visible : Visibility.Collapsed;
+        ContentScroller.IsEnabled = !busy || (step == BuildStep && running is OperationKind.Build or OperationKind.Resume);
     }
 
     private async void OnRailChanged(object sender, SelectionChangedEventArgs args)
@@ -366,7 +368,7 @@ public sealed partial class MainWindow : Window
             GoStep(1);
             return;
         }
-        if (step == 5)
+        if (step == BuildStep)
         {
             await (stoppedRun == OperationKind.Resume && resumeJobFile is { } job ? ResumeJobAsync(job) : StartBuildAsync());
             return;
@@ -966,6 +968,7 @@ public sealed partial class MainWindow : Window
             LatestDownloadDescription.Text = UiText.Format("Download.DefaultDescription", HostArchitecture.ToUpperInvariant(), CultureInfo.CurrentUICulture.NativeName);
         SetLanguageChoices();
         foreach (var choice in options) choice.RefreshLanguage();
+        BuildStepLists();
         foreach (var choice in inventory) choice.RefreshLanguage();
         board.RefreshLanguage();
         UpdateModePresentation();
@@ -974,8 +977,8 @@ public sealed partial class MainWindow : Window
         UpdateCounts();
         UpdatePackageButtons();
         HistoryCount.Text = StageSummary.Describe(board);
-        if (step == 4) UpdateReview();
-        if (step == 5) UpdateBuildDescription(CreateRecipe());
+        if (step == ReviewStep) UpdateReview();
+        if (step == BuildStep) UpdateBuildDescription(CreateRecipe());
         if (completed && result is { } built)
         {
             BuildHeading.Text = UiText.FromEnglish("ISO created");
@@ -1029,7 +1032,6 @@ public sealed partial class MainWindow : Window
         foreach (var choice in options) choice.Selected = selected.Contains(choice.Option.Id);
         foreach (var item in inventory) item.Selected = false;
         pendingActions = [];
-        CustomCoreCheck.IsOn = false;
         coreAcknowledged = false;
         ExpertConsent.IsChecked = false;
         NativePayloadConsent.IsChecked = false;
@@ -1058,8 +1060,6 @@ public sealed partial class MainWindow : Window
             _ => "Start with nothing selected, then choose what to remove or disable. You can also list individual components, including protected items."
         });
         SourceMode.Text = UiText.Format("Mode.Selected", (ModeChoice.SelectedItem as ComboBoxItem)?.Content);
-        MarkChoice(Tiny11Selection, SelectedMode == BuildMode.Tiny11);
-        MarkChoice(CoreSelection, SelectedMode == BuildMode.Tiny11Core);
         MarkChoice(CustomSelection, SelectedMode == BuildMode.Custom);
     }
 
@@ -1072,13 +1072,6 @@ public sealed partial class MainWindow : Window
     private void OnChoicesChanged(object sender, RoutedEventArgs args)
     {
         if (!initialized || applyingMode) return;
-        UpdateCounts();
-    }
-    private void OnCustomCoreChanged(object sender, RoutedEventArgs args)
-    {
-        if (!initialized || applyingMode) return;
-        coreAcknowledged = false;
-        UpdateModePresentation();
         UpdateCounts();
     }
     private void OnOptionFilterChanged(object sender, SelectionChangedEventArgs args) { if (initialized) FilterOptions(); }
@@ -1193,7 +1186,15 @@ public sealed partial class MainWindow : Window
         text.AppendLine(UpdatePackagesSummary(recipe));
         text.AppendLine();
         text.AppendLine(UiText.Get("Review.RemoveDisable"));
-        foreach (var option in options.Where(option => option.Selected)) text.AppendLine("  " + option.Title);
+        foreach (var step in Enum.GetValues<WizardStep>())
+        {
+            var picked = options.Where(option => option.Selected && OptionPresentation.StepOf(option.Option) == step).ToArray();
+            if (picked.Length == 0) continue;
+            text.AppendLine("  [" + UiText.GetOrEnglish("Step." + step, OptionPresentation.StepTitleEnglish(step)) + "]");
+            foreach (var group in Enum.GetValues<OptionGroup>())
+                foreach (var option in picked.Where(option => OptionPresentation.GroupOf(option.Option) == group))
+                    text.AppendLine("    " + option.Title + "  (" + option.Category + ")");
+        }
         foreach (var action in recipe.ExpertActions) text.AppendLine($"  {action.Mode} {action.Kind}: {action.Identity}");
         text.AppendLine();
         text.AppendLine(UiText.Get("Review.UnselectedKept"));
@@ -1400,7 +1401,7 @@ public sealed partial class MainWindow : Window
             if (p.Percent is double percent) BuildBar.Value = percent;
             else if (p.State == BuildOperationState.Completed) BuildBar.Value = 100;
             CurrentPercent.Text = BuildBar.IsIndeterminate ? "" : $"{BuildBar.Value:0}%";
-            if (step == 5 && phase >= 0)
+            if (step == BuildStep && phase >= 0)
             {
                 var stage = board.Stages[phase];
                 if (activePhase != phase && p.State is not BuildOperationState.Completed)
@@ -1704,7 +1705,6 @@ public sealed partial class MainWindow : Window
         servicingTool = FindServicingTool();
         applyingMode = true;
         ModeChoice.SelectedIndex = (int)CleanupCatalog.ModeForRecipe(recipe);
-        CustomCoreCheck.IsOn = recipe.Flavor == BuildFlavor.Core && SelectedMode == BuildMode.Custom;
         RecipeSelection.ApplyGroups(options, recipe.SelectedOptions);
         applyingMode = false;
         CompressionChoice.SelectedIndex = (int)recipe.Compression;
@@ -1816,7 +1816,7 @@ public sealed partial class MainWindow : Window
         await RunOperation(OperationKind.Resume, async token =>
         {
             completed = false;
-            GoStep(5);
+            GoStep(BuildStep);
             ResetBuildPage();
             UpdateBuildDescription(recipe);
             workDirectory = candidate.JobDirectory;

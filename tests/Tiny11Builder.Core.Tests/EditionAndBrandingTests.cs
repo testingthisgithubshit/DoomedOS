@@ -121,8 +121,9 @@ public sealed class EditionAndBrandingTests
             Assert.DoesNotContain(name, names);
         var modeCards = Assert.Single(document.Descendants(), e => e.Attribute(x + "Name")?.Value == "ModeCards");
         Assert.DoesNotContain(modeCards.Descendants(), e => e.Attribute("Tag")?.Value is "Tiny11" or "Tiny11Core");
-        foreach (var hidden in new[] { "Tiny11Selection", "CoreSelection" })
-            Assert.Equal("Collapsed", Assert.Single(document.Descendants(), e => e.Attribute(x + "Name")?.Value == hidden).Attribute("Visibility")?.Value);
+        foreach (var gone in new[] { "Tiny11Selection", "CoreSelection", "CustomCoreCheck" })
+            Assert.DoesNotContain(gone, names);
+        Assert.Equal("Collapsed", Assert.Single(document.Descendants(), e => e.Attribute(x + "Name")?.Value == "CustomSelection").Attribute("Visibility")?.Value);
     }
 
     [Fact]

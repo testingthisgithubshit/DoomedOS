@@ -24,7 +24,11 @@ public sealed class OptionChoice(CleanupOption option, bool presetRemovesEdgeFil
 {
     private bool selected = option.Balanced;
     public CleanupOption Option { get; } = option;
-    public string Title => UiText.GetOrEnglish($"Option.{Option.Id}.Title", Option.Title);
+    /// <summary>Verb-first title: "Remove …", "Add …", "Turn off …" or "Use …", describing what ticking does.</summary>
+    public string Title => OptionPresentation.ActionTitle(Option, UiText.GetOrEnglish($"Option.{Option.Id}.Title", Option.Title),
+        UiText.Current.Info.Id, key => UiText.GetOrEnglish(key, OptionPresentation.EnglishVerb(
+            key.EndsWith("Remove", StringComparison.Ordinal) ? OptionAction.Remove : key.EndsWith("Add", StringComparison.Ordinal) ? OptionAction.Add :
+            key.EndsWith("Use", StringComparison.Ordinal) ? OptionAction.Use : OptionAction.TurnOff)));
     public string Description => presetRemovesEdgeFiles && Option.Id == "edge" ? UiText.Get("Preset.EdgePolicyWithFileRemoval") :
         UiText.GetOrEnglish($"Option.{Option.Id}.Description", Option.Description);
     public string Category => UiText.FromEnglish(Option.Category);

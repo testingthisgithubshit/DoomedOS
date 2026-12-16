@@ -29,7 +29,7 @@ internal static class RecipeSelection
 
 internal static class StepNavigation
 {
-    public const int StepCount = 6;
+    public const int StepCount = 8;
 
     public static bool CanSelect(int target, int current, int reached, bool imageReady, bool expertReady,
         bool busy = false, bool completed = false, bool modalOpen = false)

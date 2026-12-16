@@ -130,8 +130,12 @@ public sealed record BuildRecipe
             if (!packagePaths.Add(full)) throw new InvalidDataException("Duplicate Windows update package.");
         }
         foreach (var id in SelectedOptions)
+        {
+            if (OptionPresentation.LockedCoreItems.Any(item => item.Id == id) && !CleanupCatalog.Options.Any(o => o.Id == id))
+                throw new InvalidDataException($"Cleanup option '{id}' is locked: kept in DoomedOS.");
             if (!CleanupCatalog.Options.Any(o => o.Id == id))
                 throw new InvalidDataException($"Unknown cleanup option: {id}");
+        }
         var risky = SelectedOptions.Where(id => CleanupCatalog.Options.First(o => o.Id == id).WeakensSecurity).ToArray();
         if (risky.Length > 0 && (!ExpertAcknowledged || Mode is not (null or BuildMode.Custom)))
             throw new InvalidDataException("Security-weakening options (" + string.Join(", ", risky) +
