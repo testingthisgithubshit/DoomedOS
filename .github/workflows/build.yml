@@ -9,14 +9,40 @@ permissions:
   contents: read
 
 jobs:
+  lint:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: PowerShell syntax check
+        shell: pwsh
+        run: |
+          $failed = $false
+          foreach ($file in Get-ChildItem -Recurse -Include *.ps1 -File) {
+            $tokens = $null; $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors) | Out-Null
+            foreach ($e in $errors) { Write-Host "::error file=$($file.FullName),line=$($e.Extent.StartLineNumber)::$($e.Message)"; $failed = $true }
+          }
+          if ($failed) { exit 1 }
+      - name: PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force -SkipPublisherCheck
+          $results = Invoke-ScriptAnalyzer -Path . -Recurse -Settings .\PSScriptAnalyzerSettings.psd1
+          $results | Format-Table -AutoSize RuleName, Severity, ScriptName, Line, Message | Out-String -Width 250 | Write-Host
+          $errors = @($results | Where-Object Severity -eq 'Error')
+          if ($errors.Count -gt 0) { throw "PSScriptAnalyzer found $($errors.Count) error(s)." }
+      - name: Recipe JSON is well-formed
+        shell: pwsh
+        run: Get-ChildItem recipes -Recurse -Filter *.json | ForEach-Object { Get-Content $_.FullName -Raw | ConvertFrom-Json | Out-Null; "ok $($_.Name)" }
+
   test:
-    runs-on: windows-2025
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - name: Run tests
+      - name: Run tests (includes locked-component guard, feature catalog and CLI tests)
         run: dotnet test .\tests\Tiny11Builder.Core.Tests\Tiny11Builder.Core.Tests.csproj -c Release --logger "trx;LogFileName=tests.trx"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -26,8 +52,8 @@ jobs:
           if-no-files-found: warn
 
   package:
-    needs: test
-    runs-on: windows-2025
+    needs: [lint, test]
+    runs-on: windows-latest
     strategy:
       fail-fast: false
       matrix:
@@ -37,12 +63,33 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - name: Build verified release archive
+      - name: Build single-file release
+        shell: pwsh
         run: .\scripts\package.ps1 -Architecture ${{ matrix.architecture }}
+      - name: Smoke test the packaged exe (CLI, profiles, locks)
+        if: matrix.architecture == 'x64'
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem artifacts\release -Filter *.exe | Select-Object -First 1
+          function Invoke-Exe([string[]]$Arguments) {
+            $out = New-TemporaryFile; $err = New-TemporaryFile
+            $p = Start-Process -FilePath $exe.FullName -ArgumentList $Arguments -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
+            Get-Content $out, $err | Write-Host
+            return $p.ExitCode
+          }
+          if ((Invoke-Exe @('--list-features')) -ne 0) { throw '--list-features failed' }
+          foreach ($profile in 'barebones-defender', 'tiny11-safe', 'ghost-style-safe') {
+            if ((Invoke-Exe @('--validate', '--profile', $profile)) -ne 0) { throw "profile $profile failed validation" }
+          }
+          '{"SchemaVersion":1,"Mode":"Custom","Flavor":"Core","CoreAcknowledged":true}' | Set-Content core.json
+          if ((Invoke-Exe @('--validate', 'core.json')) -ne 2) { throw 'Core recipe was not refused' }
+          if ((Invoke-Exe @('--validate', '--profile', 'tiny11-safe', '--enable', 'remove-wow64', '--accept-risk')) -ne 2) { throw 'Locked option was not refused' }
+          Write-Host ("Exe size: {0:N1} MB" -f ($exe.Length / 1MB))
       - uses: actions/upload-artifact@v4
         with:
-          name: Tiny11Builder-win-${{ matrix.architecture }}
+          name: Tiny11Builder-fork-win-${{ matrix.architecture }}
           path: |
             artifacts\release\*.zip
+            artifacts\release\*.exe
             artifacts\release\*.sha256
           if-no-files-found: error

@@ -8,7 +8,5 @@
 *.ps1 text eol=crlf
 *.md text eol=lf
 *.yml text eol=lf
-# Preserve the original upstream builders and answer file byte-for-byte.
-tiny11maker.ps1 -text
-tiny11Coremaker.ps1 -text
+# Preserve the original upstream answer file byte-for-byte.
 autounattend.xml -text
