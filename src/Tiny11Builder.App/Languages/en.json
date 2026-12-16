@@ -361,6 +361,7 @@
     "Text.0Of7StagesDone": "0 of 7 stages done",
     "Text.ExpandAStageToSeeEachStepAndAny": "Expand a stage to see each step and any error details.",
     "Text.InterfaceLabelsFollowYourChosenLanguageImageNamesComponent": "Interface labels follow your chosen language. Image names, component identifiers, Windows tool output and detailed diagnostic logs may remain in English.",
+    "Text.Details": "Details",
     "Text.BuildDetails": "Build details",
     "Text.BuildLog": "Build log",
     "Text.ContinueThisBuildFromTheProgressItSaved": "Continue this build from the progress it saved.",

@@ -100,7 +100,7 @@
                     </Button>
                 </Grid>
                 <InfoBar x:Name="Notice" Grid.Row="1" IsOpen="False" IsClosable="True" Margin="24,8,24,0" CornerRadius="8">
-                    <Expander x:Name="NoticeDetails" Header="Details" Visibility="Collapsed" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <Expander x:Name="NoticeDetails" Header="Details" local:Translation.Properties="Header=Text.Details" Visibility="Collapsed" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                         <TextBlock x:Name="NoticeDetailsText" TextWrapping="Wrap" IsTextSelectionEnabled="True" Style="{StaticResource Hint}"/>
                     </Expander>
                     <InfoBar.ActionButton>
