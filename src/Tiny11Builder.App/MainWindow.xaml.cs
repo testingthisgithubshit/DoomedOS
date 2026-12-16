@@ -93,7 +93,7 @@ public sealed partial class MainWindow : Window
         UpdatePackagesList.ItemsSource = updatePackages.Items;
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleArea);
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(1200, 900));
+        RestoreScaleBeforeFirstFrame();   // window size and interface scale before the first frame
         AppWindow.Closing += (_, args) =>
         {
             if (!busy) return;
@@ -103,7 +103,6 @@ public sealed partial class MainWindow : Window
         };
         WorkspaceBox.Text = @"C:\" + Branding.Name;
         ApplyBranding();
-        Root.Loaded += (_, _) => InitializeScale();
         StartUiTestIfRequested();
         WindowIdentity.ApplyToWindow(WinRT.Interop.WindowNative.GetWindowHandle(this));
         BuildEditionCards();

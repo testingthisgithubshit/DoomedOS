@@ -110,6 +110,18 @@ public sealed partial class MainWindow
             box.IsChecked = box.IsChecked != true;
         };
         var row = new Border { Style = Resource<Style>("OptionRowCard"), Child = layout };
+        // SettingsCard behaviour: a subtle hover fill, and an accent edge while the option is ticked.
+        void Paint(bool hover)
+        {
+            row.Background = Resource<Brush>(hover ? "CardBackgroundFillColorSecondaryBrush" : "CardBackgroundFillColorDefaultBrush");
+            row.BorderBrush = Resource<Brush>(choice.Selected ? "AccentFillColorDefaultBrush" : "CardStrokeColorDefaultBrush");
+        }
+        row.PointerEntered += (_, _) => Paint(true);
+        row.PointerExited += (_, _) => Paint(false);
+        row.PointerCanceled += (_, _) => Paint(false);
+        box.Checked += (_, _) => Paint(false);
+        box.Unchecked += (_, _) => Paint(false);
+        row.Loaded += (_, _) => Paint(false);
         return row;
     }
 
