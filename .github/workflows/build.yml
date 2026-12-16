@@ -129,8 +129,10 @@ jobs:
           Push-Location $env:RUNNER_TEMP\baseline
           .\scripts\package.ps1 -Architecture x64 | Out-Host
           Pop-Location
-          $old = Get-ChildItem $env:RUNNER_TEMP\baseline\artifacts\release -Filter *.exe | Select-Object -First 1
-          .\scripts\measure-launch.ps1 -Exe $old.FullName -WindowProcess $old.BaseName -WarmRuns 5 -Label 'previous single-file exe' -ExtractCache (Join-Path $env:TEMP '.net\Tiny11Builder') | Tee-Object -Append artifacts\perf\launch.txt
+          $zip = Get-ChildItem $env:RUNNER_TEMP\baseline\artifacts\release -Filter *.zip | Select-Object -First 1
+          Expand-Archive $zip.FullName -DestinationPath $env:RUNNER_TEMP\baseline-release
+          $old = Get-ChildItem $env:RUNNER_TEMP\baseline-release -Recurse -Filter Tiny11Builder.exe | Select-Object -First 1
+          .\scripts\measure-launch.ps1 -Exe $old.FullName -WindowProcess $old.BaseName -TimeoutSeconds 90 -WarmRuns 5 -Label 'previous single-file exe' -ExtractCache (Join-Path $env:TEMP '.net\Tiny11Builder') | Tee-Object -Append artifacts\perf\launch.txt
       - uses: actions/upload-artifact@v4
         with:
           name: DoomedOS-win-${{ matrix.architecture }}

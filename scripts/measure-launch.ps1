@@ -30,14 +30,19 @@ function Stop-Launched {
 function Measure-Once([bool]$Capture) {
     Stop-Launched
     $clock = [Diagnostics.Stopwatch]::StartNew()
-    $null = Start-Process -FilePath $Exe -PassThru
+    $launched = Start-Process -FilePath $Exe -PassThru
     $window = $null
     while (!$window -and $clock.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
         $window = Get-Process -Name $WindowProcess -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
         if (!$window) { Start-Sleep -Milliseconds 20 }
     }
     $elapsed = [math]::Round($clock.Elapsed.TotalMilliseconds)
-    if (!$window) { Stop-Launched; throw "$Label : no main window after $TimeoutSeconds s" }
+    if (!$window) {
+        $state = if ($launched.HasExited) { "exited with code $($launched.ExitCode)" } else { 'still running' }
+        $windowless = @(Get-Process -Name $WindowProcess -ErrorAction SilentlyContinue | ForEach-Object { "$($_.ProcessName) pid $($_.Id) title '$($_.MainWindowTitle)'" }) -join '; '
+        Stop-Launched
+        throw "$Label : no main window after $TimeoutSeconds s (launched process $state; matching processes: $windowless)"
+    }
     if ($Capture -and $Screenshot) {
         Start-Sleep -Seconds 4
         $handle = (Get-Process -Id $window.Id).MainWindowHandle
