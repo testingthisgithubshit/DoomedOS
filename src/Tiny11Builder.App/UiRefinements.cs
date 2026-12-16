@@ -38,13 +38,13 @@ internal static class StepNavigation
         if (target <= current) return true;
         if (target > Math.Max(reached, current + 1)) return false;
         if (target >= 2 && !imageReady) return false;
-        return target < 3 || expertReady;
+        return target < 5 || expertReady;
     }
 
     public static string Hint(int current, bool imageReady, bool expertReady) => current switch
     {
         1 when !imageReady => UiText.Get("Navigation.InspectFirst"),
-        2 when !expertReady => UiText.Get("Navigation.AcceptExpertRisk"),
+        >= 2 and <= 4 when !expertReady => UiText.Get("Navigation.AcceptExpertRisk"),
         _ => ""
     };
 }

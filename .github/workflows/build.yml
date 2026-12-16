@@ -119,6 +119,10 @@ jobs:
           "| --- | --- | --- |" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           New-Item -ItemType Directory artifacts\perf -Force | Out-Null
           .\scripts\measure-launch.ps1 -Exe (Join-Path $env:RELEASE_DIR "$env:PRODUCT.exe") -WindowProcess "$env:PRODUCT.App" -WarmRuns 5 -Label "$env:PRODUCT folder + launcher (ReadyToRun)" -Screenshot "$PWD\artifacts\perf\main-window.png" | Tee-Object artifacts\perf\launch.txt
+      - name: Screenshot the choice steps (Compact edition)
+        if: matrix.architecture == 'x64'
+        shell: pwsh
+        run: .\scripts\capture-steps.ps1 -Exe (Join-Path $env:RELEASE_DIR "$env:PRODUCT.exe") -WindowProcess "$env:PRODUCT.App" -OutputDirectory "$PWD\artifacts\perf"
       - name: Baseline launch time (previous single-file build, de42bb8)
         if: matrix.architecture == 'x64'
         continue-on-error: true

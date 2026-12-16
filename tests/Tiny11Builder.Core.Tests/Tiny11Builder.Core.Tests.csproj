@@ -17,6 +17,8 @@
     <None Include="..\..\src\Tiny11Builder.App\MainWindow.xaml" Link="Deployment\MainWindow.xaml" CopyToOutputDirectory="PreserveNewest"/>
     <None Include="..\..\src\Tiny11Builder.App\app.manifest" Link="Deployment\app.manifest" CopyToOutputDirectory="PreserveNewest"/>
     <None Include="..\..\src\Tiny11Builder.App\Tiny11Builder.App.csproj" Link="Deployment\Tiny11Builder.App.csproj" CopyToOutputDirectory="PreserveNewest"/>
+    <None Include="..\..\src\Tiny11Builder.App\MainWindow.Steps.cs" Link="Deployment\MainWindow.Steps.cs" CopyToOutputDirectory="PreserveNewest"/>
+    <None Include="..\..\src\Tiny11Builder.App\App.xaml" Link="Deployment\App.xaml" CopyToOutputDirectory="PreserveNewest"/>
     <None Include="..\..\src\Launcher\launcher.c" Link="Deployment\launcher.c" CopyToOutputDirectory="PreserveNewest"/>
     <None Include="..\..\src\Launcher\launcher.manifest" Link="Deployment\launcher.manifest" CopyToOutputDirectory="PreserveNewest"/>
     <None Include="..\..\scripts\package.ps1" Link="Deployment\package.ps1" CopyToOutputDirectory="PreserveNewest"/>

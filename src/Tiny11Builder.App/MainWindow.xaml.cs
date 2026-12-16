@@ -103,6 +103,8 @@ public sealed partial class MainWindow : Window
         };
         WorkspaceBox.Text = @"C:\" + Branding.Name;
         ApplyBranding();
+        Root.Loaded += (_, _) => InitializeScale();
+        StartUiTestIfRequested();
         WindowIdentity.ApplyToWindow(WinRT.Interop.WindowNative.GetWindowHandle(this));
         BuildEditionCards();
         OutputBox.Text = Path.Combine(WorkspaceBox.Text, $"{Branding.IsoPrefix}-{DateTime.Now:yyyyMMdd-HHmmss}.iso");
@@ -257,7 +259,7 @@ public sealed partial class MainWindow : Window
         var canAdvance = step switch
         {
             1 => image?.IsSupported == true,
-            2 => expertReady,
+            >= 2 and <= 4 => expertReady,
             _ => true
         };
         NextButton.IsEnabled = !busy && canAdvance;
@@ -265,7 +267,7 @@ public sealed partial class MainWindow : Window
         var retry = step == BuildStep && !completed && stoppedRun is not null;
         var actionLabel = completed ? "Build another" : retry ? (stoppedRun == OperationKind.Resume ? "Resume again" : "Build again") : step switch
         {
-            0 => "Start", 1 => "Next", 2 => "Next", 3 => "Review", 4 => "Continue", _ => "Build"
+            0 => "Start", 6 => "Continue", 7 => "Build", _ => "Next"
         };
         ActionLabel.Text = UiText.FromEnglish(actionLabel);
         ActionLabel.FontSize = 32;
@@ -275,6 +277,7 @@ public sealed partial class MainWindow : Window
         NavigationHint.Text = StepNavigation.Hint(step, image?.IsSupported == true,
             expertReady);
         NavigationHint.Visibility = NavigationHint.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        UpdateFooterRiskConsent(!expertReady);
         StepRail.IsEnabled = !busy && !completed;
         for (var index = 0; index < StepRail.Items.Count; index++)
         {
@@ -1028,6 +1031,8 @@ public sealed partial class MainWindow : Window
     private void ApplyMode()
     {
         applyingMode = true;
+        // DoomedOS always edits individual changes: the upstream Tiny11 preset view is never shown.
+        if (ModeChoice.SelectedIndex != (int)BuildMode.Custom) ModeChoice.SelectedIndex = (int)BuildMode.Custom;
         var selected = CleanupCatalog.ForMode(SelectedMode);
         foreach (var choice in options) choice.Selected = selected.Contains(choice.Option.Id);
         foreach (var item in inventory) item.Selected = false;
@@ -1086,7 +1091,7 @@ public sealed partial class MainWindow : Window
         var custom = inventory.Count > 0 ? inventory.Count(i => i.Selected) : pendingActions.Length;
         SelectionCount.Text = UiText.Format("Removals.SelectionCount", options.Count(o => o.Selected), custom);
         ExpertCount.Text = UiText.Format("Inventory.Count", inventory.Count, custom);
-        var directGroups = SelectedMode == BuildMode.Custom && options.Any(option => option.Selected && option.Option.CustomOnly);
+        var directGroups = SelectedMode == BuildMode.Custom && options.Any(option => option.Selected && ChoiceSteps.IsDirectPayload(option.Option.Id));
         NativePayloadWarning.IsOpen = directGroups;
         NativePayloadConsent.Visibility = directGroups ? Visibility.Visible : Visibility.Collapsed;
         RecipeLimitPanel.Visibility = SelectedMode == BuildMode.Custom && recipeIsoSizeLimit is not null ? Visibility.Visible : Visibility.Collapsed;

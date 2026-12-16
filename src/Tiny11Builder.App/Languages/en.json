@@ -53,7 +53,7 @@
     "Common.OpenLogs": "Open logs",
     "Common.OpenLogsFailed": "Could not open logs",
     "Navigation.InspectFirst": "Inspect an image and select a supported Windows 11 edition to continue.",
-    "Navigation.AcceptExpertRisk": "Accept the advanced-removal warning, or clear the individual selections, to continue.",
+    "Navigation.AcceptExpertRisk": "Tick the risk-acceptance box next to Next to continue.",
     "Navigation.CurrentStep": "Current step",
     "Navigation.AvailableStep": "Available",
     "Navigation.LockedStep": "Complete the previous steps first",
@@ -804,6 +804,11 @@
     "Locked.core-locked-defender": "Remove Microsoft Defender",
     "Locked.core-locked-webview2": "Remove WebView2 runtime",
     "Locked.core-locked-updates": "Turn off Windows Update",
-    "Locked.remove-wow64": "Remove 32-bit application support (SysWOW64)"
+    "Locked.remove-wow64": "Remove 32-bit application support (SysWOW64)",
+    "Scale.Header": "Interface scale",
+    "Scale.Auto": "Auto (Windows scaling)",
+    "Risk.FooterConsent": "I accept the risk of the ticked security-weakening or direct-removal options.",
+    "Risk.NeededFor": "Risk acceptance needed for:",
+    "Risk.IndividualRemovals": "individual component removals"
   }
 }

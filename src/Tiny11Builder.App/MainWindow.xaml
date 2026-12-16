@@ -45,6 +45,10 @@
                         <ComboBox x:Name="ThemeChoice" Header="Appearance" SelectionChanged="OnThemeChanged" HorizontalAlignment="Stretch" SelectedIndex="0" local:Translation.Properties="Header=Text.Appearance">
                             <ComboBoxItem Content="System" local:Translation.Properties="Content=Text.System"/><ComboBoxItem Content="Light" local:Translation.Properties="Content=Text.Light"/><ComboBoxItem Content="Dark" local:Translation.Properties="Content=Text.Dark"/>
                         </ComboBox>
+                        <ComboBox x:Name="ScaleChoice" Header="Interface scale" SelectionChanged="OnScaleChanged" HorizontalAlignment="Stretch" SelectedIndex="0"
+                                  AutomationProperties.Name="Interface scale" local:Translation.Properties="Header=Scale.Header;AutomationProperties.Name=Scale.Header">
+                            <ComboBoxItem Content="Auto (Windows scaling)" Tag="0" local:Translation.Properties="Content=Scale.Auto"/><ComboBoxItem Content="100%" Tag="100"/><ComboBoxItem Content="125%" Tag="125"/><ComboBoxItem Content="150%" Tag="150"/><ComboBoxItem Content="175%" Tag="175"/><ComboBoxItem Content="200%" Tag="200"/>
+                        </ComboBox>
                         <ComboBox x:Name="LanguageChoice" Header="Interface language" DisplayMemberPath="Name" SelectionChanged="OnLanguageChanged"
                                   HorizontalAlignment="Stretch" AutomationProperties.Name="Interface language"
                                   AutomationProperties.HelpText="Changes the app interface only, not the language of your Windows image. Missing translations use English." local:Translation.Properties="Header=Text.InterfaceLanguage;AutomationProperties.Name=Text.InterfaceLanguage;AutomationProperties.HelpText=Text.ChangesTheAppInterfaceOnlyNotTheLanguageOf"/>
@@ -89,7 +93,7 @@
                         <Button x:Name="NoticeButton" Click="OnNoticeAction" Visibility="Collapsed"/>
                     </InfoBar.ActionButton>
                 </InfoBar>
-                <ScrollViewer x:Name="ContentScroller" Grid.Row="2" Padding="40,24,40,20" HorizontalScrollBarVisibility="Disabled"
+                <ScrollViewer x:Name="ContentScroller" Grid.Row="2" Padding="32,24,32,24" HorizontalScrollBarVisibility="Disabled"
                               SizeChanged="OnContentSizeChanged" ViewChanged="OnContentViewChanged">
                     <Grid HorizontalAlignment="Stretch">
                         <Grid x:Name="WelcomePanel" RowSpacing="12">
@@ -204,11 +208,11 @@
                         </StackPanel>
                         <StackPanel x:Name="CleanupPanel" Visibility="Collapsed" Spacing="18">
                             <TextBlock Text="Choose changes" Style="{StaticResource PageHeading}" local:Translation.Properties="Text=Text.ChooseChanges"/>
-                            <TextBlock Text="Ticked = this change is applied to your ISO. Unticked = Windows keeps it as is." FontWeight="SemiBold" TextWrapping="Wrap" local:Translation.Properties="Text=Legend.TickedApplied"/>
+                            <TextBlock Text="Ticked = this change is applied to your ISO. Unticked = Windows keeps it as is." Style="{StaticResource LegendText}" local:Translation.Properties="Text=Legend.TickedApplied"/>
                             <TextBlock Text="Fine-tune the edition you picked, or choose every removal yourself. Every change is recorded in the build log." Style="{StaticResource Secondary}" local:Translation.Properties="Text=Text.ChooseTiny11Tiny11CoreOrSelectYourOwnRemovals"/>
-                            <Border Style="{StaticResource Card}">
+                            <Border Visibility="Collapsed" Style="{StaticResource Card}">
                                 <StackPanel Spacing="14">
-                                    <ComboBox x:Name="ModeChoice" Visibility="Collapsed" SelectionChanged="OnModeChanged" SelectedIndex="0">
+                                    <ComboBox x:Name="ModeChoice" Visibility="Collapsed" SelectionChanged="OnModeChanged" SelectedIndex="2">
                                         <ComboBoxItem Content="Tiny11"/>
                                         <ComboBoxItem Content="Tiny11 Core"/>
                                         <ComboBoxItem Content="Custom" local:Translation.Properties="Content=Mode.Custom"/>
@@ -227,7 +231,7 @@
                                     <TextBlock x:Name="SelectionCount" Style="{StaticResource Secondary}"/>
                                 </StackPanel>
                             </Border>
-                            <Expander x:Name="PresetPreview" Header="View preset removals (read-only)" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" local:Translation.Properties="Header=Text.ViewPresetRemovalsReadOnly;AutomationProperties.Name=Text.ViewPresetRemovalsReadOnly">
+                            <Expander Visibility="Collapsed" x:Name="PresetPreview" Header="View preset removals (read-only)" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" local:Translation.Properties="Header=Text.ViewPresetRemovalsReadOnly;AutomationProperties.Name=Text.ViewPresetRemovalsReadOnly">
                                 <StackPanel Spacing="14">
                                     <TextBlock Text="These are the preset's configured actions, not components confirmed present in this image. Availability depends on the Windows version and edition. Missing items are skipped and recorded in the build log."
                                                Style="{StaticResource Secondary}" local:Translation.Properties="Text=Text.TheseAreThePresetSConfiguredActionsNotComponents"/>
@@ -331,13 +335,13 @@
                         </StackPanel>
                         <StackPanel x:Name="GhostPanel" Visibility="Collapsed" Spacing="18">
                             <TextBlock Text="Ghost Spectre features" Style="{StaticResource PageHeading}" local:Translation.Properties="Text=Step.GhostSpectre"/>
-                            <TextBlock Text="Ticked = this change is applied to your ISO. Unticked = Windows keeps it as is." FontWeight="SemiBold" TextWrapping="Wrap" local:Translation.Properties="Text=Legend.TickedApplied"/>
+                            <TextBlock Text="Ticked = this change is applied to your ISO. Unticked = Windows keeps it as is." Style="{StaticResource LegendText}" local:Translation.Properties="Text=Legend.TickedApplied"/>
                             <TextBlock Text="Ghost Spectre-style removals, shell tweaks and tools, reimplemented as readable options. Security-weakening items are listed last and need risk acceptance." Style="{StaticResource Secondary}" TextWrapping="Wrap" local:Translation.Properties="Text=Step.GhostSpectreDescription"/>
                             <StackPanel x:Name="GhostGroups" Spacing="10"/>
                         </StackPanel>
                         <StackPanel x:Name="CorePanel" Visibility="Collapsed" Spacing="18">
                             <TextBlock Text="Tiny11 Core features" Style="{StaticResource PageHeading}" local:Translation.Properties="Text=Step.Tiny11Core"/>
-                            <TextBlock Text="Ticked = this change is applied to your ISO. Unticked = Windows keeps it as is." FontWeight="SemiBold" TextWrapping="Wrap" local:Translation.Properties="Text=Legend.TickedApplied"/>
+                            <TextBlock Text="Ticked = this change is applied to your ISO. Unticked = Windows keeps it as is." Style="{StaticResource LegendText}" local:Translation.Properties="Text=Legend.TickedApplied"/>
                             <TextBlock Text="Core-style extras: optional payloads, direct payload removals, telemetry and services. Items that would break the locks are shown but cannot be enabled." Style="{StaticResource Secondary}" TextWrapping="Wrap" local:Translation.Properties="Text=Step.Tiny11CoreDescription"/>
                             <StackPanel x:Name="CoreGroups" Spacing="10"/>
                         </StackPanel>
@@ -614,7 +618,10 @@
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <TextBlock x:Name="NavigationHint" Grid.Column="0" Style="{StaticResource Hint}" VerticalAlignment="Center" Visibility="Collapsed"
                                AutomationProperties.LiveSetting="Polite"/>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                            <CheckBox x:Name="FooterRiskConsent" Visibility="Collapsed" VerticalAlignment="Center" Margin="0,0,16,0"
+                              Content="I accept the risk of the ticked security-weakening or direct-removal options." Checked="OnFooterRiskConsent" Unchecked="OnFooterRiskConsent"
+                              local:Translation.Properties="Content=Risk.FooterConsent"/>
                         <Button x:Name="ResumeRunButton" Visibility="Collapsed" Content="Resume build" Click="OnResumeStopped"
                                 AutomationProperties.HelpText="Continue this build from the progress it saved." local:Translation.Properties="Content=Text.ResumeBuild;AutomationProperties.HelpText=Text.ContinueThisBuildFromTheProgressItSaved"/>
                     </StackPanel>

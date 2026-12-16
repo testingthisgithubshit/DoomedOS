@@ -53,7 +53,7 @@
     "Common.OpenLogs": "打开日志",
     "Common.OpenLogsFailed": "无法打开日志",
     "Navigation.InspectFirst": "请先检查映像，并选择受支持的 Windows 11 版本，然后继续。",
-    "Navigation.AcceptExpertRisk": "请接受高级移除风险提示，或清除单独选择的项目，然后继续。",
+    "Navigation.AcceptExpertRisk": "请勾选“下一步”旁边的风险接受框以继续。",
     "Navigation.CurrentStep": "当前步骤",
     "Navigation.AvailableStep": "可访问",
     "Navigation.LockedStep": "请先完成前面的步骤",
@@ -804,6 +804,11 @@
     "Locked.core-locked-defender": "移除 Microsoft Defender",
     "Locked.core-locked-webview2": "移除 WebView2 运行时",
     "Locked.core-locked-updates": "关闭 Windows 更新",
-    "Locked.remove-wow64": "移除 32 位应用支持（SysWOW64）"
+    "Locked.remove-wow64": "移除 32 位应用支持（SysWOW64）",
+    "Scale.Header": "界面缩放",
+    "Scale.Auto": "自动（Windows 缩放）",
+    "Risk.FooterConsent": "我接受已勾选的削弱安全性或直接移除选项的风险。",
+    "Risk.NeededFor": "以下项目需要接受风险：",
+    "Risk.IndividualRemovals": "单独的组件移除"
   }
 }

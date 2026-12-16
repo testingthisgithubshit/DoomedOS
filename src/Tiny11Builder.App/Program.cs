@@ -12,7 +12,7 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        if (CommandLine.IsCommandLine(args)) return RunHeadless(args);
+        if (CommandLine.IsCommandLine(args) && !MainWindow.UiTestRequested(args)) return RunHeadless(args);
         WindowIdentity.ApplyToProcess();
         WinRT.ComWrappersSupport.InitializeComWrappers();
         Microsoft.UI.Xaml.Application.Start(callbackParams =>
