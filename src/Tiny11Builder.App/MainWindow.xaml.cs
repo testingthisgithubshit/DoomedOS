@@ -20,7 +20,9 @@ public sealed partial class MainWindow : Window
 {
     private readonly BuildEngine engine = new(new ProcessRunner(), new MediaSourceFactory(),
         new OfflineRegistry(), new ImageOperations(), new BuildHost());
-    private readonly List<OptionChoice> options = CleanupCatalog.Options.Select(o => new OptionChoice(o)).ToList();
+    // Options that would break a locked component (Defender, WebView2, servicing) are not offered at all.
+    private readonly List<OptionChoice> options = CleanupCatalog.Options
+        .Where(o => !LockedComponents.LockedOptionIds.Contains(o.Id)).Select(o => new OptionChoice(o)).ToList();
     private List<InventoryChoice> inventory = [];
     private ExpertAction[] pendingActions = [];
     private int? pendingImageIndex;

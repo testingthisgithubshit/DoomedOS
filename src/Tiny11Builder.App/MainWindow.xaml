@@ -131,7 +131,7 @@
                                                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" local:Translation.Properties="Text=Text.UpdateSupportRetained"/>
                                         </Grid>
                                     </Button>
-                                    <Button x:Name="CoreModeCard" Grid.Column="1" Style="{StaticResource ModeCard}" Tag="Tiny11Core" Click="OnModeCardClick"
+                                    <Button x:Name="CoreModeCard" IsEnabled="False" ToolTipService.ToolTip="Locked in this fork: Tiny11 Core removes Defender and Windows Update." Grid.Column="1" Style="{StaticResource ModeCard}" Tag="Tiny11Core" Click="OnModeCardClick"
                                             AutomationProperties.Name="Tiny11 Core" AutomationProperties.HelpText="Select Tiny11 Core and choose a Windows ISO." local:Translation.Properties="AutomationProperties.HelpText=Text.SelectTiny11CoreAndChooseAWindowsISO">
                                         <Grid RowSpacing="12">
                                             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -240,7 +240,7 @@
                                         <Button x:Name="Tiny11Selection" Style="{StaticResource ModeCard}" MinHeight="140" Click="OnRemovalModeClick" Tag="Tiny11" AutomationProperties.Name="Use Tiny11" local:Translation.Properties="AutomationProperties.Name=Text.UseTiny11">
                                             <StackPanel Spacing="12"><FontIcon Glyph="&#xE7F4;" FontSize="48" HorizontalAlignment="Left"/><TextBlock Text="Tiny11" FontSize="20" FontWeight="SemiBold"/><TextBlock Text="Original removals. Keep update support." Style="{StaticResource Secondary}" local:Translation.Properties="Text=Text.OriginalRemovalsKeepUpdateSupport"/></StackPanel>
                                         </Button>
-                                        <Button x:Name="CoreSelection" Grid.Column="1" Style="{StaticResource ModeCard}" MinHeight="140" Click="OnRemovalModeClick" Tag="Tiny11Core" AutomationProperties.Name="Use Tiny11 Core" local:Translation.Properties="AutomationProperties.Name=Text.UseTiny11Core">
+                                        <Button x:Name="CoreSelection" IsEnabled="False" ToolTipService.ToolTip="Locked in this fork: Tiny11 Core removes Defender and Windows Update." Grid.Column="1" Style="{StaticResource ModeCard}" MinHeight="140" Click="OnRemovalModeClick" Tag="Tiny11Core" AutomationProperties.Name="Use Tiny11 Core" local:Translation.Properties="AutomationProperties.Name=Text.UseTiny11Core">
                                             <StackPanel Spacing="12"><FontIcon Glyph="&#xE8B7;" FontSize="48" HorizontalAlignment="Left"/><TextBlock Text="Tiny11 Core" FontSize="20" FontWeight="SemiBold"/><TextBlock Text="Essentials only. For test VMs." Style="{StaticResource Secondary}" local:Translation.Properties="Text=Text.EssentialsOnlyForTestVMs"/></StackPanel>
                                         </Button>
                                         <Button x:Name="CustomSelection" Grid.Column="2" Style="{StaticResource ModeCard}" MinHeight="140" Click="OnRemovalModeClick" Tag="Custom" AutomationProperties.Name="Use Custom" local:Translation.Properties="AutomationProperties.Name=Text.UseCustom">
@@ -276,7 +276,7 @@
                             <StackPanel x:Name="CustomChoices" Visibility="Collapsed" Spacing="18">
                             <Button x:Name="LoadCustomRecipeButton" Content="Load recipe…" Click="OnLoadCustomRecipe"
                                     HorizontalAlignment="Left" local:Translation.Properties="Content=CustomEntry.Load;AutomationProperties.HelpText=CustomEntry.Help"/>
-                            <ToggleSwitch x:Name="CustomCoreCheck" Header="Apply Core removals" OffContent="Keep servicing, recovery and Defender" OnContent="Remove servicing, recovery and Defender" Toggled="OnCustomCoreChanged" local:Translation.Properties="Header=Text.ApplyCoreRemovals;OffContent=Text.KeepServicingRecoveryAndDefender;OnContent=Text.RemoveServicingRecoveryAndDefender"/>
+                            <ToggleSwitch x:Name="CustomCoreCheck" IsEnabled="False" Header="Apply Core removals" OffContent="Keep servicing, recovery and Defender" OnContent="Remove servicing, recovery and Defender" Toggled="OnCustomCoreChanged" local:Translation.Properties="Header=Text.ApplyCoreRemovals;OffContent=Text.KeepServicingRecoveryAndDefender;OnContent=Text.RemoveServicingRecoveryAndDefender"/>
                             <InfoBar x:Name="NativePayloadWarning" IsOpen="False" IsClosable="False" Severity="Warning"
                                      Title="Direct file removals"
                                      Message="The selected groups can remove 32-bit support, .NET, input methods, speech or drivers. Applications and devices may stop working."
