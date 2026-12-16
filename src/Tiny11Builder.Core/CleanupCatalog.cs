@@ -117,6 +117,8 @@ public static class CleanupCatalog
             "Fork: post-install", OptionKind.PostInstall, false, false, []), "Ghost Spectre"),
         Extra(new CleanupOption("gs-toolbox", "Tiny11 Toolbox (Ghost Toolbox replacement)", "Ghost Spectre: add a readable PowerShell toolbox to Start (runs as administrator): winget app installs, Store reinstall, Defender status/update, cleanup, repair, .NET 3.5 and reversible tweaks. No bundled binaries.",
             "Fork: post-install", OptionKind.PostInstall, false, false, []), "Ghost Spectre"),
+        Extra(new CleanupOption(SetupMenu.OptionId, "Setup boot menu (Ghost Spectre-style)", "Ghost Spectre: when the USB boots, show a text menu before Windows Setup: install, command prompt, file browser, load a driver, list disks, DiskPart, Registry Editor, restart or shut down. Open batch script in boot.wim; nothing is added to the installed Windows.",
+            "Fork: installer", OptionKind.PostInstall, false, false, []), "Ghost Spectre"),
         Extra(new CleanupOption("sec-defender-signatures", "Update Defender signatures at first boot", "Fork addition: try Update-MpSignature during setup so protection is current before the first sign-in. Falls back to Windows Update if offline.",
             "Fork: post-install", OptionKind.PostInstall, false, false, []), "Fork"),
         Extra(Policy("gs-uac-never", "UAC: never prompt administrators (warning)", "Ghost Spectre default, OFF here. Administrators get no elevation prompt, so any program you approve to run as admin, or malware riding on it, changes the system silently. UAC (EnableLUA) itself stays on."), "Ghost Spectre", weakensSecurity: true),

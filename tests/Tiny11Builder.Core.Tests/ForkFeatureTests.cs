@@ -79,7 +79,7 @@ public sealed class ForkFeatureTests
         foreach (var line in script.Split('\n').Where(l => l.StartsWith("Disable-ServiceSafely", StringComparison.Ordinal)))
             Assert.False(LockedComponents.IsLockedService(line.Split('\'')[1]), line);
         Assert.Contains("Update-MpSignature", script);
-        Assert.All(CleanupCatalog.Options.Where(o => o.Kind == OptionKind.PostInstall), o => Assert.True(PostInstallCatalog.HasPostInstall(o.Id), o.Id));
+        Assert.All(CleanupCatalog.Options.Where(o => o.Kind == OptionKind.PostInstall && o.Id != SetupMenu.OptionId), o => Assert.True(PostInstallCatalog.HasPostInstall(o.Id), o.Id));
     }
 
     [Fact]
@@ -88,8 +88,11 @@ public sealed class ForkFeatureTests
         var toolbox = PostInstallCatalog.ToolboxScript();
         Assert.Contains("Show-DefenderStatus", toolbox);
         Assert.Contains("winget", toolbox);
+        foreach (var action in new[] { "'install-apps'", "'update-cache-clear'", "'take-ownership-add'", "'compactos-on'", "'miracast-add'", "'add-user'", "'update-resume'", "'gaming-on'", "'pagefile-fixed'", "'event-logs-clear'" })
+            Assert.Contains(action, toolbox);
         foreach (var forbidden in new[] { "Set-MpPreference", "DisableAntiSpyware", "Remove-AppxPackage", "WinDefend", "SmartScreenEnabled",
-                     "Invoke-WebRequest", "DownloadString", "FromBase64String", "-EncodedCommand", "ResetBase" })
+                     "Invoke-WebRequest", "DownloadString", "FromBase64String", "-EncodedCommand", "ResetBase",
+                     "slmgr", "vivetool", "aria2c", "NSudo", "msedgewebview", "EdgeWebView", "Disable-NetAdapter", "FilterAdministratorToken" })
             Assert.DoesNotContain(forbidden, toolbox, StringComparison.OrdinalIgnoreCase);
         Assert.All(toolbox, c => Assert.True(c < 128, "Toolbox.ps1 must stay ASCII for Windows PowerShell 5.1"));
     }

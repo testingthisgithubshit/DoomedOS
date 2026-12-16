@@ -170,6 +170,7 @@ public sealed partial class BuildEngine
     {
         s.Stage("Setup image", s.Recipe.ShrinkBootImage ? "Rebuilding a smaller boot.wim from the stock Windows Setup image." : SetupInstaller.RequiresLegacy(s.Recipe) ?
             "Enabling the legacy Windows installer required by component-store removals." :
+            SetupMenu.Selected(s.Recipe) && !s.Recipe.SelectedOptions.Contains("hardware-bypass") ? "Adding the Setup boot menu to the Windows Setup boot image." :
             "Applying hardware-requirement settings to the Windows Setup boot image.", token);
         var bootWim = Path.Combine(s.Staging, @"sources\boot.wim");
         // Edit a private copy. The staged original is replaced atomically only after the copy committed and validated,
@@ -198,6 +199,8 @@ public sealed partial class BuildEngine
             registry.ApplySetupBypass(s.Mount, s.Log);
         if (SetupInstaller.RequiresLegacy(s.Recipe))
             SetupInstaller.ApplyLegacy(s.Mount, s.Log);
+        if (SetupMenu.Selected(s.Recipe))
+            SetupMenu.Write(s.Mount, SetupInstaller.RequiresLegacy(s.Recipe), s.Log);
         await s.Dism.RunAsync(token, "/Unmount-Image", $"/MountDir:{s.Mount}", "/Commit").ConfigureAwait(false);
         s.Mounted = false;
         Digest.RequireCompleteWim(privateBoot, "The edited Windows Setup image");

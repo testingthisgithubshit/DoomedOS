@@ -702,6 +702,8 @@
     "Option.gs-print-spooler-off.Description": "Ghost Spectre (warning): no printing, scanning-to-print or Microsoft Print to PDF until re-enabled from the Toolbox. Reduces print-related attack surface.",
     "Option.gs-toolbox.Title": "Tiny11 Toolbox (Ghost Toolbox replacement)",
     "Option.gs-toolbox.Description": "Ghost Spectre: add a readable PowerShell toolbox to Start (runs as administrator): winget app installs, Store reinstall, Defender status/update, cleanup, repair, .NET 3.5 and reversible tweaks. No bundled binaries.",
+    "Option.gs-setup-menu.Title": "Setup boot menu (Ghost Spectre-style)",
+    "Option.gs-setup-menu.Description": "Ghost Spectre: when the USB boots, show a text menu before Windows Setup: install, command prompt, file browser, load a driver, list disks, DiskPart, Registry Editor, restart or shut down. Open batch script in boot.wim; nothing is added to the installed Windows.",
     "Option.sec-defender-signatures.Title": "Update Defender signatures at first boot",
     "Option.sec-defender-signatures.Description": "Fork addition: try Update-MpSignature during setup so protection is current before the first sign-in. Falls back to Windows Update if offline.",
     "Option.gs-uac-never.Title": "UAC: never prompt administrators (warning)",

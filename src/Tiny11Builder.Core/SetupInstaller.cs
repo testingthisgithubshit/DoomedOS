@@ -8,7 +8,7 @@ public static class SetupInstaller
         recipe.ExpertActions.Any(action => action.Kind is ImageItemKind.ComponentPayload or ImageItemKind.FilePayload && action.Mode == ExpertActionMode.Remove);
 
     internal static bool RequiresBootEdit(BuildRecipe recipe) =>
-        recipe.ShrinkBootImage || recipe.SelectedOptions.Contains("hardware-bypass") || RequiresLegacy(recipe);
+        recipe.ShrinkBootImage || recipe.SelectedOptions.Contains("hardware-bypass") || RequiresLegacy(recipe) || SetupMenu.Selected(recipe);
 
     internal static async Task ExportSmallerBootImageAsync(DismClient dism, string source, WindowsImage setup,
         string destination, CancellationToken token)

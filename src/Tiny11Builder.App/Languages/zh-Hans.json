@@ -702,6 +702,8 @@
     "Option.gs-print-spooler-off.Description": "Ghost Spectre（警告）：在工具箱中重新启用前，无法打印或使用 Microsoft Print to PDF。可减少打印相关攻击面。",
     "Option.gs-toolbox.Title": "Tiny11 工具箱（替代 Ghost Toolbox）",
     "Option.gs-toolbox.Description": "Ghost Spectre：在开始菜单添加可读的 PowerShell 工具箱（以管理员身份运行）：winget 安装应用、重装应用商店、Defender 状态/更新、清理、修复、.NET 3.5 和可撤销的调整。不包含任何捆绑二进制文件。",
+    "Option.gs-setup-menu.Title": "安装启动菜单（Ghost Spectre 风格）",
+    "Option.gs-setup-menu.Description": "Ghost Spectre：从 U 盘启动时，在 Windows 安装程序之前显示文本菜单：安装、命令提示符、文件浏览、加载驱动、列出磁盘、DiskPart、注册表编辑器、重启或关机。使用 boot.wim 中的开放批处理脚本，不会向已安装的 Windows 添加任何内容。",
     "Option.sec-defender-signatures.Title": "首次启动时更新 Defender 签名",
     "Option.sec-defender-signatures.Description": "分支新增：安装过程中尝试运行 Update-MpSignature，使首次登录前防护为最新。离线时改由 Windows 更新完成。",
     "Option.gs-uac-never.Title": "UAC：从不提示管理员（警告）",
