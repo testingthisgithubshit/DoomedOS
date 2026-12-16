@@ -211,7 +211,7 @@ public static class CommandLine
             }
             if (step == WizardStep.Tiny11Core)
                 foreach (var item in OptionPresentation.LockedCoreItems)
-                    output.WriteLine($"    [locked] {item.Id,-26} {item.Title}  (Locked: kept in DoomedOS)");
+                    output.WriteLine($"    [locked] {(LockedComponents.LockedOptionIds.Contains(item.Id) ? "(hidden option)" : item.Id),-26} {item.Title}  (Locked: kept in DoomedOS)");
         }
         output.WriteLine();
         output.WriteLine("By category:");
