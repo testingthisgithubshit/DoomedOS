@@ -115,7 +115,7 @@ public static class CleanupCatalog
             "Fork: post-install", OptionKind.PostInstall, false, false, []), "Ghost Spectre"),
         Extra(new CleanupOption("gs-print-spooler-off", "Disable Print Spooler", "Ghost Spectre (warning): no printing, scanning-to-print or Microsoft Print to PDF until re-enabled from the Toolbox. Reduces print-related attack surface.",
             "Fork: post-install", OptionKind.PostInstall, false, false, []), "Ghost Spectre"),
-        Extra(new CleanupOption("gs-toolbox", "Tiny11 Toolbox (Ghost Toolbox replacement)", "Ghost Spectre: add a readable PowerShell toolbox to Start (runs as administrator): winget app installs, Store reinstall, Defender status/update, cleanup, repair, .NET 3.5 and reversible tweaks. No bundled binaries.",
+        Extra(new CleanupOption("gs-toolbox", Branding.ToolboxName + " (Ghost Toolbox replacement)", "Ghost Spectre: add a readable PowerShell toolbox to Start (runs as administrator): winget app installs, Store reinstall, Defender status/update, cleanup, repair, .NET 3.5 and reversible tweaks. No bundled binaries.",
             "Fork: post-install", OptionKind.PostInstall, false, false, []), "Ghost Spectre"),
         Extra(new CleanupOption(SetupMenu.OptionId, "Setup boot menu (Ghost Spectre-style)", "Ghost Spectre: when the USB boots, show a text menu before Windows Setup: install, command prompt, file browser, load a driver, list disks, DiskPart, Registry Editor, restart or shut down. Open batch script in boot.wim; nothing is added to the installed Windows.",
             "Fork: installer", OptionKind.PostInstall, false, false, []), "Ghost Spectre"),

@@ -73,7 +73,7 @@ public sealed partial class MainWindow : Window
     private readonly LanguageCatalogs languageCatalogs;
     private string languagePreference = "system";
     private bool changingLanguage;
-    private readonly string dataDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tiny11Builder");
+    private readonly string dataDirectory = Branding.DataDirectory;
 
     public MainWindow()
     {
@@ -102,8 +102,9 @@ public sealed partial class MainWindow : Window
                 UiText.Format("App.WaitBeforeClosing", CancelPrompts.ButtonLabel), InfoBarSeverity.Warning);
         };
         WorkspaceBox.Text = @"C:\tiny11";
-        SupportPurpose.Text = ProjectSupport.Purpose;
-        OutputBox.Text = Path.Combine(WorkspaceBox.Text, $"tiny11-{DateTime.Now:yyyyMMdd-HHmmss}.iso");
+        ApplyBranding();
+        BuildEditionCards();
+        OutputBox.Text = Path.Combine(WorkspaceBox.Text, $"{Branding.IsoPrefix}-{DateTime.Now:yyyyMMdd-HHmmss}.iso");
         board.RefreshLanguage();
         BuildStages.ItemsSource = board.Stages;
         progressTimer.Tick += (_, _) => { FlushBuildProgress(); DrainDownload(); };
@@ -176,8 +177,8 @@ public sealed partial class MainWindow : Window
         var padding = ContentScroller.Padding;
         WelcomePanel.MinHeight = Math.Max(0, ContentScroller.ActualHeight - padding.Top - padding.Bottom);
         var stacked = ContentScroller.ActualWidth - padding.Left - padding.Right < 560;
-        ArrangeModeCards(ModeCards, [RegularModeCard, CoreModeCard, CustomModeCard], stacked);
-        ArrangeModeCards(RemovalModeCards, [Tiny11Selection, CoreSelection, CustomSelection], stacked);
+        ArrangeModeCards(ModeCards, [BarebonesCard, CompactCard, SuperliteCard, CustomModeCard], stacked);
+        ArrangeModeCards(RemovalModeCards, [CustomSelection], stacked);
         ArrangeSourceCards(ContentScroller.ActualWidth - padding.Left - padding.Right);
         ReviewCards.ColumnDefinitions[1].Width = stacked ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
         FrameworkElement[] review = [ReviewImageCard, ReviewModeCard, ReviewPathsCard, ReviewOptionsCard];
@@ -204,6 +205,10 @@ public sealed partial class MainWindow : Window
     {
         container.ColumnSpacing = stacked ? 0 : 16;
         container.RowSpacing = stacked ? 12 : 0;
+        for (var index = cards.Length; index < container.ColumnDefinitions.Count; index++)
+            container.ColumnDefinitions[index].Width = new GridLength(0);
+        for (var index = cards.Length; index < container.RowDefinitions.Count; index++)
+            container.RowDefinitions[index].Height = new GridLength(0);
         for (var index = 0; index < cards.Length; index++)
         {
             container.ColumnDefinitions[index].Width = index == 0 || !stacked ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
@@ -274,7 +279,7 @@ public sealed partial class MainWindow : Window
         }
         LanguageChoice.IsEnabled = !busy && !modalOpen;
         RecoverButton.IsEnabled = !busy;
-        SupportButton.IsEnabled = !busy;
+        AboutButton.IsEnabled = !busy;
         ResumeButton.IsEnabled = !busy;
         ThemeChoice.IsEnabled = !busy && !HighContrast;
         // Advisory only: the checkpoint file's presence decides whether to offer Resume; the engine verifies it.
@@ -349,7 +354,7 @@ public sealed partial class MainWindow : Window
             completed = false;
             coreAcknowledged = false;
             UpdateModePresentation();
-            OutputBox.Text = Path.Combine(Path.GetDirectoryName(OutputBox.Text)!, $"tiny11-{DateTime.Now:yyyyMMdd-HHmmss}.iso");
+            OutputBox.Text = Path.Combine(Path.GetDirectoryName(OutputBox.Text)!, $"{Branding.IsoPrefix}-{DateTime.Now:yyyyMMdd-HHmmss}.iso");
             ResetBuildPage();
             GoStep(1);
             return;
@@ -670,50 +675,6 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async void OnSupport(object sender, RoutedEventArgs args)
-    {
-        if (busy || modalOpen || Root.XamlRoot is null) return;
-        modalOpen = true;
-        var previousFocus = CurrentFocus();
-        try
-        {
-            SupportDialog.XamlRoot = Root.XamlRoot;
-            SupportDialog.RequestedTheme = DialogTheme();
-            SupportError.IsOpen = false;
-            await SupportDialog.ShowAsync();
-        }
-        catch (Exception error)
-        {
-            ShowNotice("Support options could not be opened.", ErrorText.Reason(error),
-                InfoBarSeverity.Error, NoticeAction.CopyDetails, error.ToString());
-        }
-        finally
-        {
-            modalOpen = false;
-            RestoreFocus(previousFocus);
-        }
-    }
-
-    private async void OnSupportDestination(object sender, RoutedEventArgs args)
-    {
-        try
-        {
-            if (sender is not FrameworkElement { Tag: string tag } ||
-                !Enum.TryParse<SupportDestination>(tag, out var destination))
-                throw new InvalidDataException("This support link has no valid destination.");
-            var uri = ProjectSupport.Link(destination);
-            if (!await Windows.System.Launcher.LaunchUriAsync(uri))
-                throw new IOException($"Your browser could not open {uri}. No payment was made.");
-            SupportError.IsOpen = false;
-        }
-        catch (Exception error)
-        {
-            SupportError.Title = UiText.FromEnglish("Could not open the support page");
-            SupportError.Message = ErrorText.Reason(error);
-            SupportError.IsOpen = true;
-        }
-    }
-
     private async Task<string?> Pick(Func<Task<string?>> pick)
     {
         if (modalOpen) return null;
@@ -787,7 +748,7 @@ public sealed partial class MainWindow : Window
     {
         if (!ToolLocator.IsAdministrator)
         {
-            ShowNotice("Administrator privileges required.", "Close and reopen Tiny11Builder.exe, then approve the Windows administrator prompt.", InfoBarSeverity.Warning);
+            ShowNotice("Administrator privileges required.", $"Close and reopen {Branding.ExeName}, then approve the Windows administrator prompt.", InfoBarSeverity.Warning);
             return;
         }
         await RunOperation(OperationKind.Inspect, InspectSourceAsync);
@@ -797,7 +758,7 @@ public sealed partial class MainWindow : Window
     {
         if (!ToolLocator.IsAdministrator)
         {
-            ShowNotice("Image selected.", "Close and reopen Tiny11Builder.exe with administrator approval to inspect its editions.");
+            ShowNotice("Image selected.", $"Close and reopen {Branding.ExeName} with administrator approval to inspect its editions.");
             return;
         }
         Working("Inspecting the image…");
@@ -992,7 +953,7 @@ public sealed partial class MainWindow : Window
         foreach (var (label, text) in previousLabels) label.Text = UiText.Relocalize(previousLanguage, text);
         Notice.Title = UiText.Relocalize(previousLanguage, previousNoticeTitle);
         Notice.Message = UiText.Relocalize(previousLanguage, previousNoticeMessage);
-        SupportPurpose.Text = ProjectSupport.Purpose;
+        BuildEditionCards();
         ImageBadge.Text = image is null ? UiText.Get("Image.NoneSelected") : UiText.Format("Image.Badge", image.Name, image.Architecture, image.Version.Build);
         if (LatestDownloadDescription.Text == previousLanguage.Format("Download.DefaultDescription", HostArchitecture.ToUpperInvariant(), CultureInfo.CurrentUICulture.NativeName))
             LatestDownloadDescription.Text = UiText.Format("Download.DefaultDescription", HostArchitecture.ToUpperInvariant(), CultureInfo.CurrentUICulture.NativeName);
@@ -1774,7 +1735,7 @@ public sealed partial class MainWindow : Window
         if (busy || modalOpen) return;
         if (!ToolLocator.IsAdministrator)
         {
-            ShowNotice("Administrator privileges required.", "Close and reopen Tiny11Builder.exe with administrator approval to recover a workspace.", InfoBarSeverity.Warning);
+            ShowNotice("Administrator privileges required.", $"Close and reopen {Branding.ExeName} with administrator approval to recover a workspace.", InfoBarSeverity.Warning);
             return;
         }
         var path = await PickFile(".json");
@@ -1829,7 +1790,7 @@ public sealed partial class MainWindow : Window
         }
         if (!ToolLocator.IsAdministrator)
         {
-            ShowNotice("Administrator privileges required.", "Close and reopen Tiny11Builder.exe with administrator approval, then choose Resume build. Nothing was changed.", InfoBarSeverity.Warning);
+            ShowNotice("Administrator privileges required.", $"Close and reopen {Branding.ExeName} with administrator approval, then choose Resume build. Nothing was changed.", InfoBarSeverity.Warning);
             return;
         }
         if (!await Confirm("Resume this build?", ResumeSupport.Describe(original), "Resume")) return;

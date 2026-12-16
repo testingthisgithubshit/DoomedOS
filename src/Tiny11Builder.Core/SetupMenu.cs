@@ -12,7 +12,7 @@ namespace Tiny11Builder.Core;
 public static class SetupMenu
 {
     public const string OptionId = "gs-setup-menu";
-    public const string RelativePath = @"Windows\System32\Tiny11SetupMenu.cmd";
+    public static string RelativePath => @"Windows\System32\" + Branding.SetupMenuFile;
     public const string WinPeShellRelativePath = @"Windows\System32\winpeshl.ini";
 
     public static bool Selected(BuildRecipe recipe) => recipe.SelectedOptions.Contains(OptionId, StringComparer.Ordinal);
@@ -22,12 +22,12 @@ public static class SetupMenu
         using var stream = typeof(SetupMenu).Assembly.GetManifestResourceStream("Tiny11Builder.Core.Setup.SetupMenu.cmd") ??
             throw new InvalidDataException("The Setup menu script resource is missing.");
         using var reader = new StreamReader(stream, Encoding.ASCII);
-        return reader.ReadToEnd();
+        return Branding.Expand(reader.ReadToEnd());
     }
 
     /// <summary>winpeshl.ini that initialises WinPE and then hands control to the menu.</summary>
     public static string WinPeShell(bool legacy) =>
-        "[LaunchApps]\r\n%SYSTEMROOT%\\System32\\wpeinit.exe\r\n%SYSTEMROOT%\\System32\\cmd.exe, /c %SYSTEMROOT%\\System32\\Tiny11SetupMenu.cmd" +
+        "[LaunchApps]\r\n%SYSTEMROOT%\\System32\\wpeinit.exe\r\n%SYSTEMROOT%\\System32\\cmd.exe, /c %SYSTEMROOT%\\System32\\" + Branding.SetupMenuFile +
         (legacy ? " legacy" : "") + "\r\n";
 
     /// <summary>Writes the menu and winpeshl.ini into a mounted Setup image. Returns the files written.</summary>

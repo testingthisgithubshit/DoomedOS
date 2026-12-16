@@ -44,11 +44,11 @@ public sealed class UiRefinementTests
         Assert.Equal("{Binding ElementName=SidebarScroller, Path=ViewportHeight}", layout.Attribute("MinHeight")?.Value);
         Assert.Null(layout.Attribute("Height"));
         Assert.Equal(["Auto", "*", "Auto"], layout.Element(ns + "Grid.RowDefinitions")!.Elements(ns + "RowDefinition").Select(row => row.Attribute("Height")?.Value));
-        foreach (var name in new[] { "StepRail", "ImageBadge", "ResumeButton", "RecoverButton", "ThemeChoice", "LanguageChoice", "SupportButton" })
+        foreach (var name in new[] { "StepRail", "ImageBadge", "ResumeButton", "RecoverButton", "ThemeChoice", "LanguageChoice", "AboutButton" })
             Assert.Single(sidebar.Descendants(), element => element.Attribute(x + "Name")?.Value == name);
         var footer = Assert.Single(layout.Elements(ns + "StackPanel"), element => element.Attribute("Grid.Row")?.Value == "2");
         Assert.Contains(footer.Descendants(), element => element.Attribute(x + "Name")?.Value == "LanguageChoice");
-        Assert.Contains(footer.Descendants(), element => element.Attribute(x + "Name")?.Value == "SupportButton");
+        Assert.Contains(footer.Descendants(), element => element.Attribute(x + "Name")?.Value == "AboutButton");
         var page = Assert.Single(document.Descendants(ns + "ScrollViewer"), element => element.Attribute(x + "Name")?.Value == "ContentScroller");
         Assert.DoesNotContain(sidebar, page.Ancestors());
         Assert.DoesNotContain(page, sidebar.Ancestors());

@@ -108,8 +108,8 @@ public sealed class ForkFeatureTests
         foreach (var forbidden in new[] { "http", "migwiz", "dlmanifests", "aria2c", "NSudo", "-EncodedCommand" })
             Assert.DoesNotContain(forbidden, launcher, StringComparison.OrdinalIgnoreCase);
         var script = PostInstallCatalog.Script(new BuildRecipe { SelectedOptions = ["gs-toolbox"] });
-        Assert.Contains("Tiny11 Toolbox\\Toolbox.cmd", script);
-        Assert.Contains("Start Menu\\Programs\\Tiny11 Toolbox.lnk", script);
+        Assert.Contains(Branding.ToolboxName + "\\Toolbox.cmd", script);
+        Assert.Contains("Start Menu\\Programs\\" + Branding.ToolboxName + ".lnk", script);
     }
 
     [Fact]

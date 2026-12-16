@@ -1,9 +1,9 @@
 @echo off
-rem Tiny11 Builder (fork) - Windows Setup boot menu.
+rem @@SETUPMENU@@ - Windows Setup boot menu.
 rem Open replacement for the Ghost Spectre WinPE launcher (LaunchBar + Explorer++ + restart prompt).
 rem Runs inside boot.wim (WinPE) from winpeshl.ini after wpeinit. Nothing here touches the installed OS.
 setlocal EnableExtensions
-title Tiny11 Setup menu
+title @@SETUPMENU@@
 set "SETUPEXE=%SYSTEMDRIVE%\setup.exe"
 if /i "%~1"=="legacy" set "SETUPEXE=%SYSTEMDRIVE%\sources\setup.exe"
 if not exist "%SETUPEXE%" set "SETUPEXE=%SYSTEMDRIVE%\sources\setup.exe"
@@ -12,7 +12,7 @@ if not exist "%SETUPEXE%" set "SETUPEXE=%SYSTEMDRIVE%\sources\setup.exe"
 cls
 echo.
 echo  ============================================================
-echo    Tiny11 Setup menu
+echo    @@SETUPMENU@@
 echo  ============================================================
 echo.
 echo    [1] Install Windows                (default, press Enter)
@@ -64,7 +64,7 @@ pause
 goto menu
 
 :disks
-set "dp=%TEMP%\tiny11-list.txt"
+set "dp=%TEMP%\@@PRODUCT@@-list.txt"
 > "%dp%" echo list disk
 >> "%dp%" echo list volume
 diskpart.exe /s "%dp%"

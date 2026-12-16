@@ -40,19 +40,19 @@ public static class Program
 
     private static async Task<BuildResult> BuildAsync(BuildRecipe recipe, IProgress<BuildProgress> progress, CancellationToken token)
     {
-        if (!ToolLocator.IsAdministrator) throw new InvalidOperationException("Run Tiny11Builder.exe as administrator to build.");
+        if (!ToolLocator.IsAdministrator) throw new InvalidOperationException("Run " + Branding.ExeName + " as administrator to build.");
         var dism = string.IsNullOrWhiteSpace(recipe.DismPath) ? ToolLocator.FindDism(message => progress.Report(new("Tools", message))) : recipe.DismPath;
         var oscdimg = recipe.OscdimgPath;
         if (string.IsNullOrWhiteSpace(oscdimg))
         {
             using var client = OfficialImageDownloader.CreateClient();
             client.Timeout = TimeSpan.FromSeconds(60);
-            var tools = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tiny11Builder", "tools");
+            var tools = Path.Combine(Branding.DataDirectory, "tools");
             oscdimg = await new OscdimgAcquirer(client).EnsureAsync(tools, new Progress<string>(text => progress.Report(new("Tools", text))), token)
                 .ConfigureAwait(false);
         }
         if (string.IsNullOrWhiteSpace(recipe.WorkspacePath))
-            recipe = recipe with { WorkspacePath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(recipe.OutputPath))!, "tiny11-work") };
+            recipe = recipe with { WorkspacePath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(recipe.OutputPath))!, Branding.Name + "-work") };
         var engine = new BuildEngine(new ProcessRunner(), new MediaSourceFactory(), new OfflineRegistry(), new ImageOperations(), new BuildHost());
         return await engine.BuildAsync(recipe with { DismPath = dism, OscdimgPath = oscdimg }, progress, token).ConfigureAwait(false);
     }

@@ -1,9 +1,15 @@
 <Project>
+  <Import Project="$(MSBuildThisFileDirectory)Branding.props" />
   <PropertyGroup>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Deterministic>true</Deterministic>
+    <Product>$(ProductName)</Product>
+    <Company>$(ProductName)</Company>
   </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="ProductName" Value="$(ProductName)" />
+  </ItemGroup>
 </Project>

@@ -1,11 +1,11 @@
 <#
 .SYNOPSIS
-    Tiny11 Toolbox - opt-in post-install tools for images built with tiny11builder-fork.
+    @@TOOLBOX@@ - opt-in post-install tools for images built with @@PRODUCT@@.
 
 .DESCRIPTION
     A clean, readable reimplementation of the useful parts of Ghost Spectre's "Ghost Toolbox".
     Nothing here runs by itself: every action is chosen from the menu (or passed with -Action) and logged to
-    %ProgramData%\Tiny11Toolbox\toolbox.log. No binaries are bundled; apps are installed with winget from their
+    %ProgramData%\@@PRODUCT@@\Toolbox\toolbox.log. No binaries are bundled; apps are installed with winget from their
     publishers' official packages.
 
     Locked components are never touched: Microsoft Defender (and Windows Security, SmartScreen, Security Center),
@@ -26,7 +26,7 @@ param(
 
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
-$LogDirectory = Join-Path $env:ProgramData 'Tiny11Toolbox'
+$LogDirectory = Join-Path $env:ProgramData '@@PRODUCT@@\Toolbox'
 $LogFile = Join-Path $LogDirectory 'toolbox.log'
 
 function Write-Log([string]$Message) {
@@ -490,7 +490,7 @@ function Invoke-ToolboxAction([string]$Name) {
 }
 
 if (-not (Test-Administrator)) {
-    Write-Host 'Run the Tiny11 Toolbox as administrator.' -ForegroundColor Red
+    Write-Host 'Run the @@TOOLBOX@@ as administrator.' -ForegroundColor Red
     exit 1
 }
 
@@ -499,7 +499,7 @@ if ($Action) { Invoke-ToolboxAction $Action; exit 0 }
 $names = @($Actions.Keys)
 while ($true) {
     Write-Host ''
-    Write-Host 'Tiny11 Toolbox  (Defender, WebView2 and Windows Update are locked and never changed here)' -ForegroundColor Cyan
+    Write-Host '@@TOOLBOX@@  (Defender, WebView2 and Windows Update are locked and never changed here)' -ForegroundColor Cyan
     $group = ''
     for ($i = 0; $i -lt $names.Count; $i++) {
         if ($Actions[$names[$i]].Group -ne $group) { $group = $Actions[$names[$i]].Group; Write-Host ('-- ' + $group) -ForegroundColor DarkCyan }

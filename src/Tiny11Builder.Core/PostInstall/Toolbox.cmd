@@ -1,7 +1,7 @@
 @echo off
-rem Tiny11 Toolbox launcher.
+rem @@TOOLBOX@@ launcher.
 rem Same launch design as Ghost Toolbox (cmd /C ...\run.ghost.cmd am_admin), but in a visible folder:
-rem   %ProgramFiles%\Tiny11 Toolbox\Toolbox.cmd  ->  Toolbox.ps1 (readable PowerShell, next to this file).
+rem   %ProgramFiles%\@@TOOLBOX@@\Toolbox.cmd  ->  Toolbox.ps1 (readable PowerShell, next to this file).
 rem Without the am_admin marker the launcher asks UAC to restart itself elevated, then exits.
 rem Extra arguments are passed to Toolbox.ps1, for example:  Toolbox.cmd -Action defender-status
 setlocal
@@ -21,6 +21,6 @@ shift
 goto collect
 
 :run
-title Tiny11 Toolbox
+title @@TOOLBOX@@
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Toolbox.ps1"%T11_REST%
 if errorlevel 1 pause

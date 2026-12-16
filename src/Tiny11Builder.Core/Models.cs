@@ -39,7 +39,7 @@ public sealed record WindowsImage(
     public void Validate()
     {
         if (!Installation.Equals("Client", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Tiny11 Builder supports Windows 11 client images only. Windows Server images are not supported.");
+            throw new InvalidDataException(Branding.Name + " supports Windows 11 client images only. Windows Server images are not supported.");
         if (!IsSupported)
             throw new InvalidDataException(
                 "Choose a Windows 11 client image, build 22621 (22H2) or newer, in x64 or ARM64 format.");

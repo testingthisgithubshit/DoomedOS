@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Tiny11Builder.Core;
 
 /// <summary>
-/// Headless mode of Tiny11Builder.exe. Any first argument starting with '-' or '/' selects it; otherwise the GUI starts.
+/// Headless mode of the app exe (Branding.ExeName). Any first argument starting with '-' or '/' selects it; otherwise the GUI starts.
 /// </summary>
 public static class CommandLine
 {
@@ -12,16 +12,20 @@ public static class CommandLine
     public static bool IsCommandLine(IReadOnlyList<string> args) =>
         args.Count > 0 && (args[0].StartsWith('-') || args[0].StartsWith('/'));
 
-    public const string HelpText = """
-        Tiny11Builder.exe                        start the GUI
-        Tiny11Builder.exe --help                 this help
-        Tiny11Builder.exe --list-features [--json]
-        Tiny11Builder.exe --list-locked          components that can never be removed
-        Tiny11Builder.exe --list-profiles
-        Tiny11Builder.exe --export-profile <name> <recipe.json>
-        Tiny11Builder.exe --validate <recipe.json> | --validate --profile <name>
-        Tiny11Builder.exe --build <recipe.json> [options]
-        Tiny11Builder.exe --build --profile <name> --source <windows.iso> --output <tiny.iso> [options]
+    public static string HelpText => HelpTemplate.Replace("{exe}", Branding.ExeName, StringComparison.Ordinal);
+
+    private const string HelpTemplate = """
+        {exe}                        start the GUI
+        {exe} --help                 this help
+        {exe} --list-features [--json]
+        {exe} --list-locked          components that can never be removed
+        {exe} --list-editions           barebones, compact, superlite (the main-screen editions)
+        {exe} --list-profiles
+        {exe} --export-profile <name> <recipe.json>
+        {exe} --validate <recipe.json> | --validate --edition <id> | --validate --profile <name>
+        {exe} --build <recipe.json> [options]
+        {exe} --build --edition <barebones|compact|superlite> --source <windows.iso> --output <out.iso> [options]
+        {exe} --build --profile <name> --source <windows.iso> --output <out.iso> [options]
 
         Build options (override the recipe):
           --source <iso|folder>   Windows 11 ISO or extracted media
@@ -36,12 +40,12 @@ public static class CommandLine
         """;
 
     private sealed record Arguments(string Command, string? Recipe, string? Profile, Dictionary<string, string> Values,
-        List<string> Enable, List<string> Disable, bool Json, bool AcceptRisk, string? ExportPath);
+        List<string> Enable, List<string> Disable, bool Json, bool AcceptRisk, string? ExportPath, string? Edition);
 
     private static Arguments Parse(IReadOnlyList<string> args)
     {
         var command = args[0].TrimStart('-', '/').ToLowerInvariant();
-        string? recipe = null, profile = null, export = null;
+        string? recipe = null, profile = null, export = null, edition = null;
         var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         List<string> enable = [], disable = [];
         bool json = false, risk = false;
@@ -53,6 +57,7 @@ public static class CommandLine
             switch (arg.ToLowerInvariant())
             {
                 case "--profile": profile = Next(ref i, arg); break;
+                case "--edition": edition = Next(ref i, arg); break;
                 case "--json": json = true; break;
                 case "--accept-risk": risk = true; break;
                 case "--enable": enable.AddRange(Next(ref i, arg).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)); break;
@@ -68,16 +73,18 @@ public static class CommandLine
                     break;
             }
         }
-        return new(command, recipe, profile, values, enable, disable, json, risk, export);
+        return new(command, recipe, profile, values, enable, disable, json, risk, export, edition);
     }
 
     /// <summary>Builds the effective recipe from a file and/or profile plus overrides, then validates it (locks included).</summary>
     public static BuildRecipe ResolveRecipe(string? recipePath, string? profile, IReadOnlyDictionary<string, string> values,
-        IReadOnlyList<string> enable, IReadOnlyList<string> disable, bool acceptRisk)
+        IReadOnlyList<string> enable, IReadOnlyList<string> disable, bool acceptRisk, string? edition = null)
     {
-        if (recipePath is null && profile is null) throw new ArgumentException("Give a recipe file or --profile <name>.");
-        if (recipePath is not null && profile is not null) throw new ArgumentException("Use either a recipe file or --profile, not both.");
-        var recipe = profile is not null ? BuildProfiles.Get(profile).Create() :
+        var sources = (recipePath is null ? 0 : 1) + (profile is null ? 0 : 1) + (edition is null ? 0 : 1);
+        if (sources == 0) throw new ArgumentException("Give a recipe file, --edition <id> or --profile <name>.");
+        if (sources > 1) throw new ArgumentException("Use only one of a recipe file, --edition or --profile.");
+        var recipe = edition is not null ? Editions.Get(edition).CreateRecipe() :
+            profile is not null ? BuildProfiles.Get(profile).Create() :
             JsonSerializer.Deserialize<BuildRecipe>(File.ReadAllText(recipePath!), JsonDefaults.Options)
             ?? throw new InvalidDataException("The recipe is empty.");
         var options = recipe.SelectedOptions.Except(disable, StringComparer.Ordinal).Concat(enable)
@@ -120,6 +127,10 @@ public static class CommandLine
                     foreach (var item in LockedComponents.Summary)
                         output.WriteLine($"[{item.Group}] {item.Name}\n    {item.Why}");
                     return Ok;
+                case "list-editions":
+                    foreach (var edition in Editions.All)
+                        output.WriteLine($"{edition.Id}  ({edition.Name}, {edition.CreateRecipe().SelectedOptions.Length} options)\n    {edition.Tagline}");
+                    return Ok;
                 case "list-profiles":
                     foreach (var profile in BuildProfiles.All)
                         output.WriteLine($"{profile.Name}\n    {profile.Description}");
@@ -134,7 +145,7 @@ public static class CommandLine
                 }
                 case "validate":
                 {
-                    var recipe = ResolveRecipe(parsed.Recipe, parsed.Profile, parsed.Values, parsed.Enable, parsed.Disable, parsed.AcceptRisk);
+                    var recipe = ResolveRecipe(parsed.Recipe, parsed.Profile, parsed.Values, parsed.Enable, parsed.Disable, parsed.AcceptRisk, parsed.Edition);
                     output.WriteLine($"OK: {recipe.SelectedOptions.Length} options, mode {CleanupCatalog.ModeForRecipe(recipe)}. " +
                                      "Defender, WebView2 and servicing are kept.");
                     foreach (var id in recipe.SelectedOptions.Order(StringComparer.Ordinal))
@@ -146,10 +157,10 @@ public static class CommandLine
                 }
                 case "build":
                 {
-                    var recipe = ResolveRecipe(parsed.Recipe, parsed.Profile, parsed.Values, parsed.Enable, parsed.Disable, parsed.AcceptRisk);
+                    var recipe = ResolveRecipe(parsed.Recipe, parsed.Profile, parsed.Values, parsed.Enable, parsed.Disable, parsed.AcceptRisk, parsed.Edition);
                     if (string.IsNullOrWhiteSpace(recipe.SourcePath) || string.IsNullOrWhiteSpace(recipe.OutputPath))
                         throw new ArgumentException("--build needs --source and --output (or a recipe that sets them).");
-                    if (build is null) throw new InvalidOperationException("Building is only available in Tiny11Builder.exe on Windows.");
+                    if (build is null) throw new InvalidOperationException("Building is only available in " + Branding.ExeName + " on Windows.");
                     var progress = new Progress<BuildProgress>(p =>
                         output.WriteLine(p.Percent is { } percent ? $"[{p.Stage}] {percent:0}% {p.Message}" : $"[{p.Stage}] {p.Message}"));
                     var result = await build(recipe, progress, token).ConfigureAwait(false);
