@@ -7,7 +7,7 @@ public enum Compression { Recovery, Maximum, Fast }
 public enum CleanupPreset { Balanced, Minimal, Original, Custom }
 public enum BuildFlavor { Regular, Core }
 public enum BuildMode { Tiny11, Tiny11Core, Custom }
-public enum OptionKind { App, Feature, Capability, Policy, File }
+public enum OptionKind { App, Feature, Capability, Policy, File, PostInstall }
 public enum PolicyHive { Software, DefaultUser, System }
 public enum ImageItemKind { ProvisionedApp, SystemApp, Feature, Capability, Package, Service, ComponentPayload, FilePayload }
 public enum ExpertActionMode { Disable, Remove }
@@ -22,6 +22,10 @@ public sealed record CleanupOption(
     bool Balanced, bool Minimal, string[] Targets)
 {
     public bool CustomOnly { get; init; }
+    /// <summary>Where the option comes from: "Tiny11", "Ghost Spectre", "Fork" or empty for the upstream builder.</summary>
+    public string Origin { get; init; } = "";
+    /// <summary>Lowers a security default. Off by default, Custom-only, and needs the advanced-risk acknowledgement.</summary>
+    public bool WeakensSecurity { get; init; }
 }
 
 public sealed record WindowsImage(
@@ -128,6 +132,11 @@ public sealed record BuildRecipe
         foreach (var id in SelectedOptions)
             if (!CleanupCatalog.Options.Any(o => o.Id == id))
                 throw new InvalidDataException($"Unknown cleanup option: {id}");
+        var risky = SelectedOptions.Where(id => CleanupCatalog.Options.First(o => o.Id == id).WeakensSecurity).ToArray();
+        if (risky.Length > 0 && (!ExpertAcknowledged || Mode is not (null or BuildMode.Custom)))
+            throw new InvalidDataException("Security-weakening options (" + string.Join(", ", risky) +
+                ") require Custom and the advanced-risk acknowledgement.");
+        LockedComponents.Enforce(this);
         if (SelectedOptions.Any(NativePayloadOptions.IsSelected) && (!ExpertAcknowledged || Mode is not (null or BuildMode.Custom)))
             throw new InvalidDataException("Direct payload groups require Custom and the advanced-risk acknowledgement.");
         if (Mode is BuildMode.Tiny11 or BuildMode.Tiny11Core &&

@@ -1,0 +1,194 @@
+using System.Text;
+
+namespace Tiny11Builder.Core;
+
+/// <summary>
+/// Opt-in actions that run once on the installed system (SetupComplete, as SYSTEM, before the first sign-in) and the
+/// optional Toolbox. Everything is plain PowerShell written into the image, so it can be read before it runs:
+/// %WINDIR%\Setup\Scripts\Tiny11\PostInstall.ps1 and %ProgramFiles%\Tiny11 Toolbox\Toolbox.ps1.
+/// </summary>
+public static class PostInstallCatalog
+{
+    public const string ScriptDirectory = @"Windows\Setup\Scripts\Tiny11";
+    public const string ToolboxDirectory = @"Program Files\Tiny11 Toolbox";
+    public const string Marker = "REM tiny11builder-fork post-install";
+
+    // Telemetry and feedback tasks Tiny11 deletes (Defender, servicing and update tasks are excluded on purpose).
+    private static readonly string[] TelemetryTasks =
+    [
+        @"\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser",
+        @"\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser Exp",
+        @"\Microsoft\Windows\Application Experience\ProgramDataUpdater",
+        @"\Microsoft\Windows\Application Experience\MareBackup",
+        @"\Microsoft\Windows\Application Experience\StartupAppTask",
+        @"\Microsoft\Windows\Application Experience\PcaPatchDbTask",
+        @"\Microsoft\Windows\Autochk\Proxy",
+        @"\Microsoft\Windows\Customer Experience Improvement Program\Consolidator",
+        @"\Microsoft\Windows\Customer Experience Improvement Program\KernelCeipTask",
+        @"\Microsoft\Windows\Customer Experience Improvement Program\UsbCeip",
+        @"\Microsoft\Windows\DiskDiagnostic\Microsoft-Windows-DiskDiagnosticDataCollector",
+        @"\Microsoft\Windows\Feedback\Siuf\DmClient",
+        @"\Microsoft\Windows\Feedback\Siuf\DmClientOnScenarioDownload",
+        @"\Microsoft\Windows\PerformanceTrace\ShowFeedbackToast",
+        @"\Microsoft\Windows\Maintenance\WinSAT",
+        @"\Microsoft\Windows\Shell\FamilySafetyMonitor",
+        @"\Microsoft\Windows\Shell\FamilySafetyRefreshTask",
+        @"\Microsoft\Windows\Windows Media Sharing\UpdateLibrary",
+        @"\Microsoft\Windows\WindowsAI\ClickToDo\ModelCachingIdle",
+        @"\Microsoft\Windows\WindowsAI\ClickToDo\ModelCachingLimit",
+        @"\Microsoft\Windows\WindowsAI\ClickToDo\ModelCachingUpdate",
+    ];
+
+    // Ghost Spectre's service list, minus everything that weakens security or breaks common laptop hardware
+    // (Sense, WdNisSvc, SgrmBroker, SENS, TabletInputService and WbioSrvc were left out).
+    private static readonly string[] RarelyUsedServices =
+    [
+        "DiagTrack", "dmwappushservice", "MapsBroker", "RetailDemo", "PeerDistSvc", "SmsRouter", "PhoneSvc", "SEMgrSvc",
+        "UevAgentService", "AssignedAccessManagerSvc", "CscService", "PNRPsvc", "p2psvc", "p2pimsvc", "PNRPAutoReg",
+        "WMPNetworkSvc", "Fax", "lfsvc", "wisvc", "RemoteRegistry",
+    ];
+
+    private static readonly string[] ScriptOptions =
+        ["t11-telemetry-tasks", "gs-services-trim", "gs-print-spooler-off", "gs-hibernation-off", "gs-toolbox", "sec-defender-signatures"];
+
+    public static IReadOnlyList<string> TasksFor(string id) => id == "t11-telemetry-tasks" ? TelemetryTasks : [];
+
+    public static IReadOnlyList<string> ServicesFor(string id) => id switch
+    {
+        "gs-services-trim" => RarelyUsedServices,
+        "gs-print-spooler-off" => ["Spooler"],
+        _ => []
+    };
+
+    public static bool HasPostInstall(string id) => ScriptOptions.Contains(id, StringComparer.Ordinal);
+
+    public static bool Selected(BuildRecipe recipe) => recipe.SelectedOptions.Any(HasPostInstall);
+
+    public static string ToolboxScript()
+    {
+        using var stream = typeof(PostInstallCatalog).Assembly.GetManifestResourceStream("Tiny11Builder.Core.PostInstall.Toolbox.ps1")
+            ?? throw new InvalidOperationException("Toolbox script resource is missing.");
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        return reader.ReadToEnd();
+    }
+
+    private static string Quote(string text) => "'" + text.Replace("'", "''", StringComparison.Ordinal) + "'";
+
+    private static readonly string[] LockedServiceNamesForScripts =
+    [
+        "WinDefend", "WdFilter", "WdBoot", "WdNisDrv", "WdNisSvc", "Sense", "SecurityHealthService", "wscsvc", "SgrmBroker",
+        "TrustedInstaller", "wuauserv", "UsoSvc", "WaaSMedicSvc", "BITS", "CryptSvc", "edgeupdate", "edgeupdatem"
+    ];
+
+    private const string Helpers = """
+        $ErrorActionPreference = 'Continue'
+        function Log([string]$Message) { Write-Output ((Get-Date -Format s) + ' ' + $Message) }
+        function Disable-ServiceSafely([string]$Name) {
+          if ($Locked -contains $Name) { Log "Refused: $Name is locked"; return }
+          $service = Get-Service -Name $Name -ErrorAction SilentlyContinue
+          if (-not $service) { Log "Not present: service $Name"; return }
+          try { Set-Service -Name $Name -StartupType Disabled -ErrorAction Stop; Log "Disabled service $Name" }
+          catch { Log "Could not disable service $($Name): $_" }
+        }
+        function Disable-TaskSafely([string]$Path) {
+          if ($Path -match 'Windows Defender|UpdateOrchestrator|WindowsUpdate|WaaSMedic|ExploitGuard') { Log "Refused: $Path is locked"; return }
+          $cut = $Path.LastIndexOf('\') + 1
+          $task = Get-ScheduledTask -TaskPath $Path.Substring(0, $cut) -TaskName $Path.Substring($cut) -ErrorAction SilentlyContinue
+          if (-not $task) { Log "Not present: task $Path"; return }
+          try { $task | Disable-ScheduledTask -ErrorAction Stop | Out-Null; Log "Disabled task $Path" }
+          catch { Log "Could not disable task $($Path): $_" }
+        }
+        """;
+
+    private const string ToolboxShortcut = """
+        $toolbox = Join-Path $env:ProgramFiles 'Tiny11 Toolbox\Toolbox.ps1'
+        if (Test-Path -LiteralPath $toolbox) {
+          $link = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Tiny11 Toolbox.lnk'
+          $shell = New-Object -ComObject WScript.Shell
+          $shortcut = $shell.CreateShortcut($link)
+          $shortcut.TargetPath = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+          $shortcut.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $toolbox + '"'
+          $shortcut.Description = 'Opt-in post-install tools. Source: ' + $toolbox
+          $shortcut.Save()
+          # Mark the shortcut "Run as administrator" (SLDF_RUNAS_USER).
+          $bytes = [IO.File]::ReadAllBytes($link); $bytes[0x15] = $bytes[0x15] -bor 0x20; [IO.File]::WriteAllBytes($link, $bytes)
+          Log 'Toolbox shortcut created in Start'
+        }
+        """;
+
+    /// <summary>PowerShell run once by SetupComplete. Only the selected blocks are included.</summary>
+    public static string Script(BuildRecipe recipe)
+    {
+        var selected = recipe.SelectedOptions.Where(HasPostInstall).ToArray();
+        var text = new StringBuilder();
+        text.AppendLine("# Generated by tiny11builder-fork. Runs once as SYSTEM from SetupComplete.cmd before the first sign-in.");
+        text.AppendLine("# Log: %WINDIR%\\Setup\\Scripts\\Tiny11\\PostInstall.log");
+        text.AppendLine("# Selected: " + string.Join(", ", selected));
+        text.AppendLine("$Locked = @(" + string.Join(", ", LockedServiceNamesForScripts.Select(Quote)) + ")");
+        text.AppendLine(Helpers);
+        foreach (var id in selected)
+        {
+            text.AppendLine();
+            text.AppendLine("# --- " + id);
+            switch (id)
+            {
+                case "t11-telemetry-tasks":
+                    foreach (var task in TelemetryTasks) text.AppendLine("Disable-TaskSafely " + Quote(task));
+                    break;
+                case "gs-services-trim":
+                case "gs-print-spooler-off":
+                    foreach (var service in ServicesFor(id)) text.AppendLine("Disable-ServiceSafely " + Quote(service));
+                    break;
+                case "gs-hibernation-off":
+                    text.AppendLine("& powercfg.exe /hibernate off; Log \"Hibernation off (exit $LASTEXITCODE)\"");
+                    break;
+                case "sec-defender-signatures":
+                    text.AppendLine("try { Update-MpSignature -ErrorAction Stop; Log 'Defender signatures updated' }");
+                    text.AppendLine("catch { Log \"Defender signature update deferred to Windows Update: $_\" }");
+                    break;
+                case "gs-toolbox":
+                    text.AppendLine(ToolboxShortcut);
+                    break;
+            }
+        }
+        text.AppendLine();
+        text.AppendLine("Log 'Post-install finished'");
+        return text.ToString();
+    }
+
+    public static string SetupCompleteLines =>
+        Marker + "\r\n" +
+        "if exist \"%WINDIR%\\Setup\\Scripts\\Tiny11\\PostInstall.ps1\" " +
+        "\"%WINDIR%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass " +
+        "-File \"%WINDIR%\\Setup\\Scripts\\Tiny11\\PostInstall.ps1\" >> \"%WINDIR%\\Setup\\Scripts\\Tiny11\\PostInstall.log\" 2>&1\r\n";
+
+    /// <summary>Writes the selected post-install files into a mounted image. Returns the relative paths written.</summary>
+    public static IReadOnlyList<string> Write(string mount, BuildRecipe recipe, Action<string> log)
+    {
+        var written = new List<string>();
+        if (!Selected(recipe)) return written;
+        var scripts = Path.Combine(mount, ScriptDirectory);
+        Directory.CreateDirectory(scripts);
+        var script = Path.Combine(scripts, "PostInstall.ps1");
+        File.WriteAllText(script, Script(recipe), new UTF8Encoding(true));
+        written.Add(Path.GetRelativePath(mount, script));
+        var setupComplete = Path.Combine(mount, "Windows", "Setup", "Scripts", "SetupComplete.cmd");
+        var existing = File.Exists(setupComplete) ? File.ReadAllText(setupComplete) : "@echo off\r\n";
+        if (!existing.Contains(Marker, StringComparison.Ordinal))
+        {
+            if (!existing.EndsWith('\n')) existing += "\r\n";
+            File.WriteAllText(setupComplete, existing + SetupCompleteLines, new UTF8Encoding(false));
+        }
+        written.Add(Path.GetRelativePath(mount, setupComplete));
+        if (recipe.SelectedOptions.Contains("gs-toolbox"))
+        {
+            var toolbox = Path.Combine(mount, ToolboxDirectory);
+            Directory.CreateDirectory(toolbox);
+            var path = Path.Combine(toolbox, "Toolbox.ps1");
+            File.WriteAllText(path, ToolboxScript(), new UTF8Encoding(true));
+            written.Add(Path.GetRelativePath(mount, path));
+        }
+        foreach (var file in written) log("Post-install file written: " + file);
+        return written;
+    }
+}

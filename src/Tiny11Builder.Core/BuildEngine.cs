@@ -314,6 +314,8 @@ public sealed partial class BuildEngine
             var appOptions = CleanupCatalog.Options.Where(o => o.Kind == OptionKind.App && recipe.SelectedOptions.Contains(o.Id)).ToArray();
             IReadOnlyList<ProvisionedApp> apps = appOptions.Length > 0 ?
                 DismClient.ParseApps(await dism.RunAsync(token, $"/Image:{mount}", "/Get-ProvisionedAppxPackages").ConfigureAwait(false)) : [];
+            foreach (var locked in apps.Where(app => LockedComponents.IsLockedApp(app.PackageName) && appOptions.Any(option => CleanupCatalog.MatchesApp(option, app))))
+                throw LockedComponents.Refuse([$"App removal matched locked package {locked.PackageName}."]);
             var appsToRemove = apps.Where(app => appOptions.Any(option => CleanupCatalog.MatchesApp(option, app)))
                 .DistinctBy(app => app.PackageName).ToArray();
             foreach (var app in appsToRemove) tracking.Plan("app:" + app.PackageName, "Remove apps", $"Remove {app.DisplayName} ({app.PackageName})");
@@ -414,6 +416,13 @@ public sealed partial class BuildEngine
                     registry.Apply(mount, recipe, Log);
                     return Task.CompletedTask;
                 }).ConfigureAwait(false);
+            if (PostInstallCatalog.Selected(recipe))
+                await tracking.RunAsync("postinstall:files", "Windows settings", "Write the first-boot script and optional Toolbox",
+                    () =>
+                    {
+                        PostInstallCatalog.Write(mount, recipe, Log);
+                        return Task.CompletedTask;
+                    }).ConfigureAwait(false);
             File.WriteAllText(Path.Combine(staging, "autounattend.xml"), UnattendBuilder.Create(image, recipe));
             Stage("Advanced payloads", "Applying original-builder and expert payload removals to the offline copy only.");
             if (RemovesComponentPayloads(recipe)) await EnsureNoPendingOperationsAsync(session, token).ConfigureAwait(false);

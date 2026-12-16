@@ -2,4 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="PostInstall\Toolbox.ps1" LogicalName="Tiny11Builder.Core.PostInstall.Toolbox.ps1" />
+  </ItemGroup>
 </Project>
