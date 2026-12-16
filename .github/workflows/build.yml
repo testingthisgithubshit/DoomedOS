@@ -80,7 +80,8 @@ jobs:
             $rootFiles = @($archive.Entries | Where-Object { $_.FullName -notmatch '[\\/]' })
           } finally { $archive.Dispose() }
           Write-Host ("Zip root: " + ($roots -join ', '))
-          if (($roots -join ',') -ne (@("$product.exe", 'extras', 'lib') | Sort-Object) -join ',') { throw "unexpected zip root: $($roots -join ', ')" }
+          $expected = (@("$product.exe", 'extras', 'lib') | Sort-Object) -join ','
+          if (($roots -join ',') -ne $expected) { throw "unexpected zip root: $($roots -join ', ') (expected $expected)" }
           if ($rootFiles.Count -ne 1 -or $rootFiles[0].Name -ne "$product.exe") { throw 'the launcher must be the only file at the zip root' }
           $dest = Join-Path $env:RUNNER_TEMP 'release'
           Expand-Archive $zip.FullName -DestinationPath $dest
