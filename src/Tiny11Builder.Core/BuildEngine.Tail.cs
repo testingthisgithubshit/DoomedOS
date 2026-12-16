@@ -167,6 +167,7 @@ public sealed partial class BuildEngine
     private async Task<BuildResult> RunTailAsync(BuildSession s, CancellationToken token)
     {
         if (s.SetupPending) await ApplySetupImageAsync(s, token).ConfigureAwait(false);
+        else RecordSetupMenuOutcome(s, applied: false);
         if (s.CompressPending) await CompressImageAsync(s, token).ConfigureAwait(false);
         await CreateIsoAsync(s, token).ConfigureAwait(false);
         return await VerifyAndPublishAsync(s, token).ConfigureAwait(false);

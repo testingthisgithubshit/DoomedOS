@@ -37,7 +37,14 @@ public sealed partial class BuildEngine
         {
             var section = ProgressSections.ForStep(step);
             var rows = outcomes.Where(o => OptionPresentation.StepOf(CleanupCatalog.Options.Single(c => c.Id == o.Id)) == step).ToArray();
-            if (rows.Length == 0) continue;
+            if (rows.Length == 0)
+            {
+                if (step == WizardStep.Components) continue;
+                s.Tracking.Plan("stage:" + section, section, section);
+                s.Tracking.Skip("nothing:" + section, section, "No items ticked on this step", "Nothing selected");
+                s.Tracking.Complete("stage:" + section, null);
+                continue;
+            }
             s.Log($"--- {section}: {rows.Length} ticked item(s) ---");
             s.Tracking.Plan("stage:" + section, section, section);
             s.Tracking.Complete("stage:" + section, null);
@@ -67,7 +74,14 @@ public sealed partial class BuildEngine
     /// <summary>Boot-image section: the setup boot menu, reported once the boot.wim edit has run.</summary>
     private static void RecordSetupMenuOutcome(BuildSession s, bool applied)
     {
-        if (!SetupMenu.Selected(s.Recipe)) return;
+        if (!SetupMenu.Selected(s.Recipe))
+        {
+            if (s.Tracking.Snapshot.Any(o => o.Id == "stage:" + ProgressSections.BootImage)) return;
+            s.Tracking.Plan("stage:" + ProgressSections.BootImage, ProgressSections.BootImage, ProgressSections.BootImage);
+            s.Tracking.Skip("nothing:" + ProgressSections.BootImage, ProgressSections.BootImage, "Setup boot menu", "Not selected");
+            s.Tracking.Complete("stage:" + ProgressSections.BootImage, null);
+            return;
+        }
         s.Tracking.Plan("stage:" + ProgressSections.BootImage, ProgressSections.BootImage, ProgressSections.BootImage);
         s.Tracking.Complete("stage:" + ProgressSections.BootImage, null);
         var title = OptionTitle(CleanupCatalog.Options.Single(c => c.Id == SetupMenu.OptionId));
