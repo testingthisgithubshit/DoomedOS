@@ -111,7 +111,7 @@ public sealed partial class MainWindow
         if (Math.Abs(factor - 1) < 0.001)
         {
             Root.RenderTransform = null;
-            Root.ClearValue(UIElement.RasterizationScaleProperty);
+            Root.RasterizationScale = monitor;   // back to the monitor density (re-applied on monitor change)
             Root.Width = double.NaN;
             Root.Height = double.NaN;
             Root.HorizontalAlignment = HorizontalAlignment.Stretch;
