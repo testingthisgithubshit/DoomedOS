@@ -46,7 +46,7 @@ public static class Editions
     private static readonly string[] JunkApps =
     [
         "copilot-app", "outlook", "teams", "news-weather", "office-promos", "clipchamp", "solitaire", "feedback",
-        "devhome", "social", "maps", "oem", "recall-feature", "xps", "workfolders", "legacy", "onedrive-files"
+        "devhome", "social", "maps", "oem", "recall-feature", "t11-smb1-and-legacy", "xps", "workfolders", "legacy", "onedrive-files"
     ];
 
     // Everything else Superlite strips: nearly every inbox app, Store included (the Toolbox can reinstall it).
@@ -60,7 +60,7 @@ public static class Editions
 
     private static readonly string[] DeepTrim =
     [
-        "t11-hyperv", "t11-sandbox", "t11-media-features", "t11-smb1-and-legacy", "language-extras", "legacy-capabilities",
+        "t11-hyperv", "t11-sandbox", "t11-media-features", "language-extras", "legacy-capabilities",
         "reserved-storage", "gs-wu-drivers-off", "gs-fast-startup-off"
     ];
 
@@ -74,7 +74,7 @@ public static class Editions
         new("compact", "Compact",
             "Lighter clean-up for a daily PC: promos, telemetry and rarely used apps go; Store, Notepad, Calculator, Photos, Snipping Tool, Terminal and Edge stay.",
             "Moderate reduction",
-            [.. SafeBase, .. JunkApps, "gs-context-menu", "gs-taskbar", "t11-smb1-and-legacy"],
+            [.. SafeBase, .. JunkApps, "gs-context-menu", "gs-taskbar"],
             LocalAccount: true, Toolbox: true, SetupMenu: false),
         new("superlite", "Superlite",
             "Ghost Spectre Superlite-style: nearly every inbox app removed, Store included (reinstall from the Toolbox), tuned shell. Still Defender-included and safe.",

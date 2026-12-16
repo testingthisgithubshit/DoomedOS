@@ -3,10 +3,10 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows10.0.26100.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
-    <!-- Exe/assembly name comes from ProductName in Branding.props. -->
-    <AssemblyName>$(ProductName)</AssemblyName>
+    <!-- Names come from ProductName in Branding.props: lib\<ProductName>.App.exe behind the top-level <ProductName>.exe launcher. -->
+    <AssemblyName>$(ProductName).App</AssemblyName>
     <AssemblyTitle>$(ProductName)</AssemblyTitle>
-    <Version>0.3.0</Version>
+    <Version>0.4.0</Version>
     <RootNamespace>Tiny11Builder.App</RootNamespace>
     <!-- app.manifest is a template; BrandManifest writes the branded copy (assemblyIdentity = ProductName). -->
     <ApplicationManifest>$(BaseIntermediateOutputPath)app.branded.manifest</ApplicationManifest>
@@ -22,16 +22,17 @@
     <SelfContained>true</SelfContained>
     <!-- Custom Main in Program.cs: arguments run the headless builder, none start the GUI. -->
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
-    <!-- One exe: everything (CoreCLR, Windows App SDK, WinUI resources, languages) is bundled and compressed, and
-         extracted once to %TEMP%\.net\<ProductName>\<bundle hash> and reused on later starts. Supported for unpackaged self-contained WinUI 3 apps
-         since Windows App SDK 1.5. Trimming stays off: WinUI/CsWinRT projections and System.Text.Json reflection
-         (recipes, checkpoints) are not trim-safe, and a broken trimmed build would fail only at run time. -->
-    <PublishSingleFile>true</PublishSingleFile>
-    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <!-- Release layout (scripts/package.ps1): <ProductName>.exe (tiny native launcher, src/Launcher) is the only
+         top-level file; this app and every runtime / Windows App SDK file is published as a normal self-contained
+         folder into lib\. No single-file bundle, so nothing is extracted to %TEMP% at start-up.
+         ReadyToRun precompiles the app and framework so start-up does not wait on the JIT; tiered PGO stays on.
+         Trimming stays off: WinUI/CsWinRT projections and System.Text.Json reflection (recipes, checkpoints) are not
+         trim-safe, and a broken trimmed build would fail only at run time. -->
+    <PublishSingleFile>false</PublishSingleFile>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <TieredPGO>true</TieredPGO>
     <PublishTrimmed>false</PublishTrimmed>
-    <PublishReadyToRun>false</PublishReadyToRun>
+    <InvariantGlobalization>false</InvariantGlobalization>
     <SatelliteResourceLanguages>en;zh-Hans</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>

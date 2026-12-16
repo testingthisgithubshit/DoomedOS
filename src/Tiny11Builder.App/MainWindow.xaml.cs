@@ -101,8 +101,9 @@ public sealed partial class MainWindow : Window
             ShowNotice("An operation is still running.", cancelRequested ? "It is being cancelled. Wait for it to stop before closing." :
                 UiText.Format("App.WaitBeforeClosing", CancelPrompts.ButtonLabel), InfoBarSeverity.Warning);
         };
-        WorkspaceBox.Text = @"C:\tiny11";
+        WorkspaceBox.Text = @"C:\" + Branding.Name;
         ApplyBranding();
+        WindowIdentity.ApplyToWindow(WinRT.Interop.WindowNative.GetWindowHandle(this));
         BuildEditionCards();
         OutputBox.Text = Path.Combine(WorkspaceBox.Text, $"{Branding.IsoPrefix}-{DateTime.Now:yyyyMMdd-HHmmss}.iso");
         board.RefreshLanguage();
@@ -144,6 +145,12 @@ public sealed partial class MainWindow : Window
             ShowNotice(UiText.Get("Language.SomeFilesUnavailable"), UiText.Get("Language.EnglishFallback"),
                 InfoBarSeverity.Warning, NoticeAction.CopyDetails,
                 languageProblem ?? string.Join("\n", languageCatalogs.Problems.Select(problem => problem.FileName + ": " + problem.Message)));
+        // Deferred until the first frame is up: probing DISM/servicing tools touches the disk and signatures.
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, ProbeServicingTools);
+    }
+
+    private void ProbeServicingTools()
+    {
         try
         {
             servicingTool = FindServicingTool();

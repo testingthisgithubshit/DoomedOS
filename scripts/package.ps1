@@ -5,108 +5,145 @@ param(
     [string]$RestoreSource = ''
 )
 
-# Builds the release layout:
-#   Tiny11Builder.exe        <- the only file at the top level (single-file, self-contained, compressed)
-#   extras\                  <- README, NOTICE, third-party licenses, docs and ready-made recipes/profiles
-# and also publishes the bare exe next to the zip so it can be downloaded on its own.
+# Builds the release folder and zips it as <Product>-<version>-win-<arch>.zip:
+#   <Product>.exe      <- the only file at the top level: a tiny native launcher (src\Launcher, static CRT)
+#   lib\               <- <Product>.App.exe plus every .NET runtime / Windows App SDK / WinUI file (ReadyToRun)
+#   extras\            <- README, NOTICE, docs, recipes and third-party licenses
+# The product name is read from Branding.props, the version from the app project.
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
+[xml]$branding = Get-Content -LiteralPath (Join-Path $root 'Branding.props') -Raw
+$product = [string]($branding.Project.PropertyGroup | Where-Object { $_.ProductName } | Select-Object -First 1).ProductName
+if ($product -notmatch '^[A-Za-z][A-Za-z0-9]{1,40}$') { throw "ProductName in Branding.props must be letters and digits: '$product'" }
 $project = Join-Path $root 'src\Tiny11Builder.App\Tiny11Builder.App.csproj'
 [xml]$projectXml = Get-Content -LiteralPath $project -Raw
 $version = [string]($projectXml.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
-$name = "Tiny11Builder-fork-$version-win-$Architecture"
+if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Unexpected version '$version'." }
+$name = "$product-$version-win-$Architecture"
+$launcherName = "$product.exe"
+$appName = "$product.App.exe"
 $releases = Join-Path $root 'artifacts\release'
 $archive = Join-Path $releases "$name.zip"
-$bareExe = Join-Path $releases "$name.exe"
-foreach ($existing in @($archive, "$archive.sha256", $bareExe, "$bareExe.sha256")) {
+foreach ($existing in @($archive, "$archive.sha256")) {
     if (Test-Path -LiteralPath $existing) { throw "Release already exists: $existing. Move it elsewhere before packaging this version again." }
 }
 $stage = Join-Path $root ('artifacts\package-' + [guid]::NewGuid().ToString('N'))
-$publish = Join-Path $stage 'publish'
 $layout = Join-Path $stage $name
+$lib = Join-Path $layout 'lib'
 $extras = Join-Path $layout 'extras'
-New-Item -ItemType Directory -Path $publish, $extras -Force | Out-Null
+$native = Join-Path $stage 'launcher'
+New-Item -ItemType Directory -Path $lib, $extras, $native -Force | Out-Null
+
+function Assert-Executable([string]$Path, [string]$Label) {
+    $bytes = [IO.File]::ReadAllBytes($Path)
+    $pe = [BitConverter]::ToInt32($bytes, 60)
+    $expected = if ($Architecture -eq 'x64') { 0x8664 } else { 0xAA64 }
+    if ([BitConverter]::ToUInt16($bytes, $pe + 4) -ne $expected) { throw "$Label has the wrong architecture." }
+    & $script:mt -nologo "-inputresource:$Path;#1" "-out:$stage\check.manifest"
+    if ($LASTEXITCODE -ne 0) { throw "Cannot extract the manifest of $Label." }
+    [xml]$embedded = Get-Content -LiteralPath "$stage\check.manifest" -Raw
+    $level = $embedded.SelectSingleNode("//*[local-name()='requestedExecutionLevel']")
+    if (!$level -or $level.level -ne 'requireAdministrator' -or $level.uiAccess -ne 'false') { throw "$Label does not require administrator approval." }
+}
+
 try {
-    $arguments = @('publish', $project, '-c', 'Release', '-r', "win-$Architecture", "-p:Platform=$Architecture",
-        '-p:DebugType=None', '-p:DebugSymbols=false', '-p:PublishSingleFile=true', '-o', $publish, '--nologo')
-    if ($RestoreSource) { $arguments += @("-p:RestoreSources=$RestoreSource", '-p:NuGetAudit=false') }
-    & dotnet @arguments
-    if ($LASTEXITCODE -ne 0) { throw "Publishing win-$Architecture failed." }
-
-    # The whole point of this fork's packaging: nothing but the exe may come out of publish.
-    $published = @(Get-ChildItem -LiteralPath $publish -Recurse -File)
-    $strays = @($published | Where-Object { $_.Name -ne 'Tiny11Builder.exe' })
-    if ($strays.Count -gt 0) { throw ('Single-file publish left loose files: ' + (($strays | ForEach-Object Name) -join ', ')) }
-    $exe = Join-Path $publish 'Tiny11Builder.exe'
-    if (!(Test-Path -LiteralPath $exe)) { throw 'Tiny11Builder.exe was not produced.' }
-    $size = (Get-Item -LiteralPath $exe).Length
-    if ($size -lt 20MB) { throw "Tiny11Builder.exe is only $size bytes; the runtime was not bundled." }
-
     $sdkBin = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Windows Kits\10\bin'
-    $mt = Get-ChildItem -LiteralPath $sdkBin -Directory |
+    $script:mt = Get-ChildItem -LiteralPath $sdkBin -Directory |
         Where-Object { $_.Name -match '^\d+\.\d+\.\d+\.\d+$' } |
         Sort-Object { [version]$_.Name } -Descending |
         ForEach-Object { Join-Path $_.FullName 'x64\mt.exe' } |
         Where-Object { Test-Path $_ } | Select-Object -First 1
-    if (!$mt) { throw 'Windows SDK mt.exe is required to verify the packaged administrator manifest.' }
-    $manifest = Join-Path $stage 'embedded.manifest'
-    & $mt -nologo "-inputresource:$exe;#1" "-out:$manifest"
-    if ($LASTEXITCODE -ne 0) { throw 'Cannot extract the executable manifest.' }
-    [xml]$embedded = Get-Content -LiteralPath $manifest -Raw
-    $level = $embedded.SelectSingleNode("//*[local-name()='requestedExecutionLevel']")
-    if (!$level -or $level.level -ne 'requireAdministrator' -or $level.uiAccess -ne 'false') {
-        throw 'The executable does not require administrator approval.'
-    }
-    $bytes = [IO.File]::ReadAllBytes($exe)
-    $pe = [BitConverter]::ToInt32($bytes, 60)
-    $expected = if ($Architecture -eq 'x64') { 0x8664 } else { 0xAA64 }
-    if ([BitConverter]::ToUInt16($bytes, $pe + 4) -ne $expected) { throw 'Incorrect executable architecture.' }
+    if (!$script:mt) { throw 'Windows SDK mt.exe is required to verify the administrator manifests.' }
 
-    Copy-Item -LiteralPath $exe -Destination $layout
+    # 1. The app: a normal (not single-file) self-contained ReadyToRun publish straight into lib\.
+    $arguments = @('publish', $project, '-c', 'Release', '-r', "win-$Architecture", "-p:Platform=$Architecture",
+        '-p:DebugType=None', '-p:DebugSymbols=false', '-p:PublishSingleFile=false', '-p:PublishReadyToRun=true', '-o', $lib, '--nologo')
+    if ($RestoreSource) { $arguments += @("-p:RestoreSources=$RestoreSource", '-p:NuGetAudit=false') }
+    & dotnet @arguments
+    if ($LASTEXITCODE -ne 0) { throw "Publishing win-$Architecture failed." }
+    $app = Join-Path $lib $appName
+    if (!(Test-Path -LiteralPath $app)) { throw "$appName was not produced." }
+    foreach ($required in @('hostfxr.dll', 'coreclr.dll', "$product.App.dll")) {
+        if (!(Test-Path -LiteralPath (Join-Path $lib $required))) { throw "Expected runtime file not found in lib: $required" }
+    }
+    Assert-Executable $app $appName
+
+    # 2. The launcher: plain C, static CRT, built with MSVC for the target architecture.
+    $vswhere = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio\Installer\vswhere.exe'
+    $component = if ($Architecture -eq 'x64') { 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64' } else { 'Microsoft.VisualStudio.Component.VC.Tools.ARM64' }
+    $vs = & $vswhere -latest -products * -requires $component -property installationPath
+    if (!$vs) { throw "Visual Studio C++ tools ($component) are required to build the launcher." }
+    $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvarsall.bat'
+    $hostArch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x64' }
+    $vcTarget = if ($hostArch -eq $Architecture) { $Architecture } else { $hostArch + '_' + $Architecture }
+    $parts = $version.Split('.')
+    $header = @(
+        ('#define PRODUCT_NAME L"' + $product + '"'),
+        ('#define PRODUCT_EXE L"' + $launcherName + '"'),
+        ('#define PRODUCT_VERSION_STR L"' + $version + '"'),
+        ('#define PRODUCT_VERSION_BIN ' + $parts[0] + ',' + $parts[1] + ',' + $parts[2] + ',0')
+    ) -join [Environment]::NewLine
+    [IO.File]::WriteAllText((Join-Path $native 'branding.h'), $header + [Environment]::NewLine, [Text.Encoding]::ASCII)
+    $manifestText = (Get-Content -LiteralPath (Join-Path $root 'src\Launcher\launcher.manifest') -Raw).Replace('@@PRODUCT@@', $product)
+    [IO.File]::WriteAllText((Join-Path $native 'launcher.manifest'), $manifestText, [Text.UTF8Encoding]::new($false))
+    Copy-Item -LiteralPath (Join-Path $root 'src\Launcher\launcher.c'), (Join-Path $root 'src\Launcher\launcher.rc') -Destination $native
+    $launcherOut = Join-Path $layout $launcherName
+    $quote = [char]34
+    $build = 'call ' + $quote + $vcvars + $quote + ' ' + $vcTarget + ' >nul && cd /d ' + $quote + $native + $quote + ' && ' +
+        'rc /nologo /fo launcher.res launcher.rc && ' +
+        'cl /nologo /O1 /W4 /WX /GS /guard:cf /MT /DUNICODE /D_UNICODE launcher.c launcher.res /Fe:' + $quote + $launcherOut + $quote + ' ' +
+        '/link /SUBSYSTEM:WINDOWS /MANIFEST:EMBED /MANIFESTINPUT:launcher.manifest /GUARD:CF /DYNAMICBASE /NXCOMPAT user32.lib shell32.lib'
+    & cmd.exe /d /c $build
+    if ($LASTEXITCODE -ne 0) { throw "Building the $Architecture launcher failed." }
+    Get-ChildItem -LiteralPath $layout -Filter '*.obj' -File | Remove-Item
+    Assert-Executable $launcherOut $launcherName
+
+    # 3. Docs, recipes and third-party notices.
     Copy-Item -LiteralPath (Join-Path $root 'README.md'), (Join-Path $root 'NOTICE.md') -Destination $extras
     Copy-Item -LiteralPath (Join-Path $root 'docs') -Destination (Join-Path $extras 'docs') -Recurse
     Copy-Item -LiteralPath (Join-Path $root 'recipes') -Destination (Join-Path $extras 'recipes') -Recurse
-
-    # Third-party notices, read from the build's dependency graph (the publish deps.json is inside the bundle).
-    $deps = Get-ChildItem -LiteralPath (Join-Path $root 'src\Tiny11Builder.App\bin') -Recurse -Filter 'Tiny11Builder.deps.json' |
-        Where-Object { $_.FullName -match "\\win-$Architecture\\" } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-    if (!$deps) { throw 'Build dependency graph (Tiny11Builder.deps.json) not found.' }
+    $deps = Join-Path $lib "$product.App.deps.json"
+    if (!(Test-Path -LiteralPath $deps)) { throw "Dependency graph ($product.App.deps.json) not found." }
     $cache = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $env:USERPROFILE '.nuget\packages' }
     $licenses = Join-Path $extras 'licenses'
-    $graph = Get-Content -LiteralPath $deps.FullName -Raw | ConvertFrom-Json
+    $graph = Get-Content -LiteralPath $deps -Raw | ConvertFrom-Json
     $target = $graph.targets.PSObject.Properties[$graph.runtimeTarget.name].Value
     foreach ($library in $graph.libraries.PSObject.Properties) {
         if ($library.Value.type -ne 'package' -and $library.Name -notlike 'runtimepack.*') { continue }
         $assets = $target.PSObject.Properties[$library.Name].Value
         if ((!$assets -or !($assets.runtime -or $assets.native -or $assets.runtimeTargets -or $assets.resources)) -and
             $library.Name -notlike 'Microsoft.WindowsAppSDK*') { continue }
-        $parts = $library.Name -split '/', 2
-        $id = $parts[0] -replace '^runtimepack\.', ''
-        $package = Join-Path $cache ($id.ToLowerInvariant() + '\' + $parts[1])
+        $idParts = $library.Name -split '/', 2
+        $id = $idParts[0] -replace '^runtimepack\.', ''
+        $package = Join-Path $cache ($id.ToLowerInvariant() + '\' + $idParts[1])
         if (!(Test-Path -LiteralPath $package)) { Write-Warning "Package folder not found for notices: $($library.Name)"; continue }
         $notices = Get-ChildItem -LiteralPath $package -File |
             Where-Object { $_.Name -match '(?i)license|third.?party.?notices|notice' }
         if (!$notices) { $notices = Get-ChildItem -LiteralPath $package -Filter '*.nuspec' -File }
         if (!$notices) { throw "Dependency license metadata not found: $($library.Name)" }
-        $destination = Join-Path $licenses "$id-$($parts[1])"
+        $destination = Join-Path $licenses "$id-$($idParts[1])"
         New-Item -ItemType Directory -Path $destination -Force | Out-Null
         $notices | Copy-Item -Destination $destination
     }
 
-    $top = (@(Get-ChildItem -LiteralPath $layout | ForEach-Object Name) | Sort-Object) -join ','
-    if ($top -ne 'extras,Tiny11Builder.exe') { throw "Unexpected top-level layout: $top" }
+    # 4. The layout rule: only the launcher and the folders at the top level.
+    $top = (@(Get-ChildItem -LiteralPath $layout -Force | ForEach-Object Name) | Sort-Object) -join ','
+    $expectedTop = (@($launcherName, 'extras', 'lib') | Sort-Object) -join ','
+    if ($top -ne $expectedTop) { throw "Unexpected top-level layout: $top (expected $expectedTop)" }
 
     New-Item -ItemType Directory -Path $releases -Force | Out-Null
-    [IO.Compression.ZipFile]::CreateFromDirectory($layout, $archive, [IO.Compression.CompressionLevel]::Optimal, $true)
-    Copy-Item -LiteralPath $exe -Destination $bareExe
-    foreach ($file in @($archive, $bareExe)) {
-        $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
-        [IO.File]::WriteAllText("$file.sha256", "$hash  $(Split-Path $file -Leaf)`n", [Text.Encoding]::ASCII)
-        Write-Output "Release: $file"
-        Write-Output "SHA-256: $hash"
-    }
-    Write-Output ("Tiny11Builder.exe size: {0:N1} MB" -f ($size / 1MB))
+    # Zip the folder contents without a wrapping folder: the zip root is exactly <Product>.exe, lib\ and extras\.
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::CreateFromDirectory($layout, $archive, [IO.Compression.CompressionLevel]::Optimal, $false)
+    $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
+    [IO.File]::WriteAllText("$archive.sha256", "$hash  $(Split-Path $archive -Leaf)" + [char]10, [Text.Encoding]::ASCII)
+    $libFiles = @(Get-ChildItem -LiteralPath $lib -Recurse -File)
+    $libSize = ($libFiles | Measure-Object Length -Sum).Sum
+    Write-Output "Release: $archive"
+    Write-Output "SHA-256: $hash"
+    Write-Output ("{0}: {1:N0} KB; lib: {2:N1} MB in {3} files; zip: {4:N1} MB" -f $launcherName, ((Get-Item $launcherOut).Length / 1KB),
+        ($libSize / 1MB), $libFiles.Count, ((Get-Item $archive).Length / 1MB))
 }
 finally {
     Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue

@@ -40,6 +40,7 @@ public sealed class EditionAndBrandingTests
         var superlite = Editions.Get("superlite").CreateRecipe().SelectedOptions;
         var barebones = Editions.Get("barebones").CreateRecipe().SelectedOptions;
         Assert.Subset(barebones.ToHashSet(), superlite.ToHashSet());
+        Assert.Subset(superlite.ToHashSet(), compact.ToHashSet());
         Assert.True(barebones.Length > superlite.Length && superlite.Length > compact.Length);
         foreach (var kept in new[] { "gs-store", "gs-inbox-tools", "terminal", "utilities", "media", "edge-files", "xbox" })
             Assert.DoesNotContain(kept, compact);

@@ -13,6 +13,7 @@ public static class Program
     public static int Main(string[] args)
     {
         if (CommandLine.IsCommandLine(args)) return RunHeadless(args);
+        WindowIdentity.ApplyToProcess();
         WinRT.ComWrappersSupport.InitializeComWrappers();
         Microsoft.UI.Xaml.Application.Start(callbackParams =>
         {

@@ -766,7 +766,7 @@
     "Text.SetupMenuCheckHint": "从 USB 启动时显示纯文本菜单（安装程序、命令提示符、记事本、diskpart、驱动程序）。",
     "Text.TestEveryImageInAVMBeforeInstalling": "在真实电脑上安装之前，请先在虚拟机中测试每个映像。",
     "Text.About": "关于",
-    "Text.AboutAttribution": "基于 ntdevlabs 的 tiny11builder（MIT 许可证）。Ghost Spectre 风格的功能均为重新实现，不包含任何 Ghost Spectre 代码或二进制文件。",
+    "Text.AboutAttribution": "基于 ntdevlabs 的 tiny11builder；归属信息见 NOTICE.md。Ghost Spectre 风格的功能均为重新实现，不包含任何 Ghost Spectre 代码或二进制文件。",
     "Edition.barebones.Name": "Barebones（极简）",
     "Edition.barebones.Tagline": "最激进的安全构建：在 Superlite 基础上再移除可选功能、额外负载和保留存储。保留 Defender、WebView2 和 Windows 更新。",
     "Edition.barebones.Estimate": "精简幅度最大",

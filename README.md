@@ -1,61 +1,139 @@
-# Tiny11 Builder (locked-safe fork)
+# DoomedOS
 
 **Build a smaller Windows 11 installer that still has Defender, WebView2 and Windows Update.**
 
-This is a fork of [ntdevlabs/tiny11builder](https://github.com/ntdevlabs/tiny11builder) (WinUI 0.2.0). It adds:
+DoomedOS started as a fork of [ntdevlabs/tiny11builder](https://github.com/ntdevlabs/tiny11builder) (WinUI 0.2.0) and is now its own app:
 
-- **One exe.** The release is a single `Tiny11Builder.exe` at the top level. No more hundreds of DLLs next to it.
-- **Every Tiny11 and Ghost Spectre change is an opt-in checkbox** (Custom mode), plus ready-made profiles, a recipe/JSON mode and a command line.
-- **Locked components.** Microsoft Defender (and everything it depends on), WebView2 and the servicing stack / Windows Update cannot be removed. The GUI hides those choices, and one guard refuses any recipe, profile or command line that would touch them.
-- **Tiny11 Toolbox.** A readable PowerShell replacement for Ghost Spectre's "Ghost Toolbox". No bundled binaries or encrypted archives.
-
-The upstream app, its build engine, resume support and safety checks are unchanged apart from the points above.
-For the full upstream walkthrough see the [usage guide](docs/usage.md).
+- **Pick an edition on the main screen:** **Barebones**, **Compact** or **Superlite**, or **Custom** for the full checklist. Every edition passes the same locked guard.
+- **Clean release folder:** `DoomedOS.exe` is the only file at the top level. The runtime, the Windows App SDK and every DLL are in `lib\`. Nothing unpacks to `%TEMP%`.
+- **Every Tiny11 and Ghost Spectre change is opt-in.** Each one is a checkbox in Custom and can also be set from recipes/JSON and the command line.
+- **Locked components:** Microsoft Defender (and everything it depends on), WebView2 and the servicing stack / Windows Update can never be removed.
+- **DoomedOS Toolbox:** a readable replacement for Ghost Spectre's "Ghost Toolbox", installed to `Program Files\DoomedOS Toolbox`.
+- **DoomedOS Setup Menu:** an optional menu shown when the installer boots.
 
 ## Download
 
-Get it from the [Actions artifacts](../../actions/workflows/build.yml) of the latest green run (`Tiny11Builder-fork-win-x64`), or from Releases if one is published:
+Download `DoomedOS-win-x64` (or `-arm64`) from the [Actions artifacts](../../actions/workflows/build.yml) of the latest green run. Each one holds `DoomedOS-<version>-win-<arch>.zip` and a `.sha256` file. Extract the whole zip and run `DoomedOS.exe`:
 
-| File | What it is |
-| --- | --- |
-| `Tiny11Builder-fork-<version>-win-x64.exe` | The app on its own. |
-| `Tiny11Builder-fork-<version>-win-x64.zip` | `Tiny11Builder.exe` + `extras\` (README, licenses, docs, recipes and profiles). |
-| `*.sha256` | Checksums. |
+```
+DoomedOS.exe   <- the only file at the top: a small native launcher
+lib\           <- DoomedOS.App.exe + the .NET runtime, Windows App SDK/WinUI and all DLLs (ReadyToRun)
+extras\        <- README, NOTICE, docs, recipes/profiles and third-party licenses
+```
 
-The exe needs administrator rights (DISM). It is self-contained: on first start it unpacks its runtime to `%TEMP%\.net\Tiny11Builder\`.
+`DoomedOS.exe` asks for administrator rights once, because building an image needs DISM. It then starts `lib\DoomedOS.App.exe` with your arguments and working directory, passes its exit code back, and makes taskbar pins point at `DoomedOS.exe`. Keep the exe next to `lib\`; it doesn't work on its own.
 
-## Why the old release had so many DLLs (and what changed)
+## Main screen: editions
 
-Upstream publishes the WinUI 3 app **self-contained and unpackaged** (`SelfContained` + `WindowsAppSDKSelfContained`) as a plain folder. That copies the entire .NET runtime, the Windows App SDK / WinUI runtime and their resources next to the exe, which comes to several hundred files.
+The main screen has four cards. Each edition card shows a description, an estimate and an expandable **What this removes and changes** list. The list is generated from the edition's real option set. **Use <edition>** pre-fills every option and takes you to the image step, and you can still change anything on *Remove components*. **Custom** opens the full checklist or loads a recipe. Two checkboxes below the cards control the **post-install Toolbox** (on by default) and the **open setup menu** in the installer (off by default).
 
-This fork keeps self-contained deployment, so nothing needs installing, and adds **.NET single-file publishing** (`PublishSingleFile`, `IncludeAllContentForSelfExtract`, `IncludeNativeLibrariesForSelfExtract`, `EnableCompressionInSingleFile`). Microsoft supports this for unpackaged self-contained WinUI 3 apps from Windows App SDK 1.5 on. `scripts/package.ps1` fails the build if publishing leaves anything but `Tiny11Builder.exe`.
+| Edition | Idea | Changes |
+| --- | --- | --- |
+| **Barebones** | The most aggressive safe build: Superlite plus Hyper-V, Sandbox, legacy media, speech/OCR payloads, retired accessories, reserved storage, Fast Startup and WU driver updates. | 64 |
+| **Superlite** | Ghost Spectre Superlite-style. Nearly every inbox app is removed, the Store too (you can reinstall it from the Toolbox), and the shell is tuned. | 56 |
+| **Compact** | A daily-driver clean-up: promos, telemetry and rarely used apps are removed. The **Store, Notepad, Calculator, Photos, Snipping Tool, Terminal, Media Player, Camera, Paint, Xbox and Edge stay**. It is like GS Compact+DEF without the security-weakening tweaks. | 39 |
 
-**Trimming is deliberately off.** WinUI/CsWinRT projections and the reflection-based System.Text.Json used for recipes and checkpoints are not trim-safe, and a trimmed build that breaks would only fail at run time on your PC. Compression gets most of the size benefit without that risk.
+The editions are nested (Compact ⊂ Superlite ⊂ Barebones). None of them enables a security-weakening option (`gs-uac-never`, `gs-memory-integrity-off`, `gs-mrt-off`, `gs-biometrics-off`). All of them prefer a local account and update Defender signatures at first boot. Full contents, generated from `src/Tiny11Builder.Core/Editions.cs`:
+
+<details><summary>Edition contents table</summary>
+
+| Change | Barebones | Compact | Superlite |
+| --- | :---: | :---: | :---: |
+| Copilot apps (`copilot-app`) | yes | yes | yes |
+| New Outlook and Mail (`outlook`) | yes | yes | yes |
+| Teams (`teams`) | yes | yes | yes |
+| Xbox and gaming overlays (`xbox`) | yes |  | yes |
+| News, weather and Bing apps (`news-weather`) | yes | yes | yes |
+| Microsoft 365 promotions (`office-promos`) | yes | yes | yes |
+| Clipchamp (`clipchamp`) | yes | yes | yes |
+| Solitaire (`solitaire`) | yes | yes | yes |
+| Phone Link and cross-device apps (`phone`) | yes |  | yes |
+| Feedback, tips and help (`feedback`) | yes | yes | yes |
+| Dev Home and Power Automate (`devhome`) | yes | yes | yes |
+| People, To Do, Family and Skype (`social`) | yes | yes | yes |
+| Maps and Mixed Reality (`maps`) | yes | yes | yes |
+| Media Player and Movies (`media`) | yes |  | yes |
+| Clock, Recorder and Sticky Notes (`utilities`) | yes |  | yes |
+| Quick Assist (`quickassist`) | yes |  | yes |
+| Paint, 3D Viewer and OneNote (`paint`) | yes |  | yes |
+| Camera (`camera`) | yes |  | yes |
+| Windows Terminal (`terminal`) | yes |  | yes |
+| OEM promotional apps (`oem`) | yes | yes | yes |
+| Remove Edge (keep WebView2) (`edge-files`) | yes |  | yes |
+| Remove OneDrive setup binaries (`onedrive-files`) | yes | yes | yes |
+| Speech, OCR and handwriting payloads (`language-extras`) | yes |  |  |
+| Retired accessories and wallpaper payloads (`legacy-capabilities`) | yes |  |  |
+| XPS printing (`xps`) | yes | yes | yes |
+| Work Folders (`workfolders`) | yes | yes | yes |
+| Legacy Internet Explorer (`legacy`) | yes | yes | yes |
+| Recall optional feature (`recall-feature`) | yes | yes | yes |
+| Ads, recommendations and sponsored apps (`ads`) | yes | yes | yes |
+| Optional diagnostics and personalization (`privacy`) | yes | yes | yes |
+| Disable Copilot and Recall (`copilot`) | yes | yes | yes |
+| Widgets and taskbar feeds (`widgets`) | yes | yes | yes |
+| Web search and search highlights (`search`) | yes | yes | yes |
+| OneDrive sync and backup prompts (`onedrive`) | yes | yes | yes |
+| Edge first-run and promotional UI (`edge`) | yes | yes | yes |
+| Setup privacy and finish-setting-up nags (`oobe`) | yes | yes | yes |
+| Component cleanup (`cleanup`) | yes | yes | yes |
+| Disable reserved storage (`reserved-storage`) | yes |  |  |
+| Microsoft Store (`gs-store`) | yes |  | yes |
+| Calculator, Notepad, Photos and Snipping Tool (`gs-inbox-tools`) | yes |  | yes |
+| Widgets board app (`gs-widgets-app`) | yes |  | yes |
+| Cross Device Experience Host (`gs-crossdevice`) | yes |  | yes |
+| Web Media Extensions (`gs-web-media`) | yes |  | yes |
+| Xbox identity provider (`t11-gaming-identity`) | yes |  | yes |
+| Hyper-V (`t11-hyperv`) | yes |  |  |
+| Windows Sandbox (`t11-sandbox`) | yes |  |  |
+| Legacy Windows Media Player feature (`t11-media-features`) | yes |  |  |
+| SMB 1.0 and legacy components (`t11-smb1-and-legacy`) | yes | yes | yes |
+| Telemetry services and feedback prompts (`t11-telemetry`) | yes | yes | yes |
+| Telemetry scheduled tasks (`t11-telemetry-tasks`) | yes | yes | yes |
+| Block silent reinstall of Outlook, Dev Home and Chat (`gs-consumer-reinstall`) | yes | yes | yes |
+| File Explorer: extensions, This PC, no recent items (`gs-explorer`) | yes | yes | yes |
+| Classic right-click menu (`gs-context-menu`) | yes | yes | yes |
+| Clean taskbar (`gs-taskbar`) | yes | yes | yes |
+| Start menu: no Bing results or suggestions (`gs-start-web`) | yes | yes | yes |
+| Visual effects: best performance (`gs-visual-performance`) | yes |  | yes |
+| Game DVR background recording (`gs-gamedvr`) | yes | yes | yes |
+| Windows Error Reporting uploads (`gs-error-reporting`) | yes | yes | yes |
+| Remove startup app delay (`gs-startup-delay`) | yes | yes | yes |
+| Fast Startup off (`gs-fast-startup-off`) | yes |  |  |
+| No driver updates through Windows Update (`gs-wu-drivers-off`) | yes |  |  |
+| Disable rarely used services (`gs-services-trim`) | yes |  | yes |
+| DoomedOS Toolbox (Ghost Toolbox replacement) (`gs-toolbox`) | yes | yes | yes |
+| Update Defender signatures at first boot (`sec-defender-signatures`) | yes | yes | yes |
+
+</details>
 
 ## Using it
 
 ### GUI
-Run `Tiny11Builder.exe`, choose **Tiny11** or **Custom**, and pick your options. **Tiny11 Core is greyed out** (see Locked components). The fork's extra choices are in Custom under these categories: *Fork: Tiny11 extras*, *Fork: Ghost Spectre extras*, *Fork: post-install*, *Fork: installer* and *Fork: security-weakening (off by default)*. You can load a profile from `extras\recipes\profiles\` with **Load recipe**.
+Run `DoomedOS.exe`, pick an edition (or Custom), then choose a Windows ISO. Tiny11 Core is not in the app (see Locked components). The fork's extra choices are in Custom under these categories: *Fork: Tiny11 extras*, *Fork: Ghost Spectre extras*, *Fork: post-install*, *Fork: installer* and *Fork: security-weakening (off by default)*. **About** in the sidebar shows the version and the upstream attribution.
 
 ### Command line / config file
 ```
-Tiny11Builder.exe --list-features [--json]
-Tiny11Builder.exe --list-locked
-Tiny11Builder.exe --list-profiles
-Tiny11Builder.exe --export-profile barebones-defender my.json   # then edit my.json
-Tiny11Builder.exe --validate my.json
-Tiny11Builder.exe --build my.json --source D:\BINDOWS\Win11.iso --index 6 --output D:\BINDOWS\tiny.iso
-Tiny11Builder.exe --build --profile barebones-defender --source D:\Win11.iso --output D:\tiny.iso --enable gs-taskbar --disable gs-services-trim
+DoomedOS.exe --list-editions
+DoomedOS.exe --validate --edition compact
+DoomedOS.exe --build --edition superlite --source D:\Win11.iso --output D:\doomed.iso --disable gs-store
+DoomedOS.exe --list-features [--json]
+DoomedOS.exe --list-locked
+DoomedOS.exe --list-profiles
+DoomedOS.exe --export-profile barebones-defender my.json   # then edit my.json
+DoomedOS.exe --build my.json --source D:\Win11.iso --index 6 --output D:\doomed.iso
 ```
-`--accept-risk` is required when you enable a security-weakening option or an advanced payload group. Exit codes: `0` ok, `1` usage, `2` refused (invalid or locked), `3` build failed.
-Because it is a GUI-subsystem exe, use `start /wait Tiny11Builder.exe ...` in cmd, or pipe it in PowerShell (`.\Tiny11Builder.exe --list-features | Out-Host`) so the prompt waits for output.
+You need `--accept-risk` when you enable a security-weakening option or an advanced payload group. Exit codes: `0` ok, `1` usage, `2` refused (invalid or locked), `3` build failed. The launcher passes these through unchanged. `DoomedOS.exe` is a GUI-subsystem exe, so cmd doesn't wait for it. Use `start /wait DoomedOS.exe ...` in cmd, or pipe it in PowerShell (`.\DoomedOS.exe --list-features | Out-Host`).
 
 ### Profiles (`recipes/profiles/`)
 | Profile | What it does |
 | --- | --- |
-| `barebones-defender` | Tiny11 app and Edge removal, Tiny11 telemetry trims, Sandbox/SMB1/legacy WMP off, Explorer and Start clean-up, no WU driver updates, services trim, Toolbox, Defender signatures updated at first boot. Keeps hardware checks and automatic device encryption. Local account allowed. |
+| `barebones-defender` | Tiny11 app and Edge removal, Tiny11 telemetry trims, Sandbox/SMB1/legacy WMP off, Explorer and Start clean-up, no WU driver updates, services trim, Toolbox, and Defender signatures updated at first boot. |
 | `tiny11-safe` | The original Tiny11 preset plus the extra Tiny11 (NTLite) trims. |
-| `ghost-style-safe` | Ghost Spectre-like result (no Store or inbox tools, tuned shell, Toolbox, hardware bypass) without Ghost's security-weakening defaults. |
+| `ghost-style-safe` | A Ghost Spectre-like result (no Store or inbox tools, tuned shell, Toolbox, hardware bypass) without Ghost's security-weakening defaults. |
+
+## The name lives in one place
+
+`Branding.props` (`<ProductName>DoomedOS</ProductName>`) is the only place the name is set. MSBuild uses it for the assembly and exe names (`lib\DoomedOS.App.exe`), and `scripts/package.ps1` uses it for the launcher (`DoomedOS.exe`), the zip name and the CI layout check. C# reads it through `Tiny11Builder.Core.Branding` (assembly metadata), which covers the window title, AppUserModelID, the `DoomedOS Toolbox` folder, the `DoomedOS Setup Menu` (`DoomedOSSetupMenu.cmd`), `%LOCALAPPDATA%\DoomedOS`, `%WINDIR%\Setup\Scripts\DoomedOS` and `%ProgramData%\DoomedOS\Toolbox` logs, the ISO file prefix and the CLI help. Language files use the `{Product}` token, and the embedded scripts use `@@PRODUCT@@` / `@@TOOLBOX@@` / `@@SETUPMENU@@`. To rename the app, change `Branding.props`.
 
 ## Locked components (never removed)
 
@@ -117,7 +195,7 @@ Everything below is unchecked by default, Custom-only and never part of the Tiny
 - GS `gs-setup-menu`: **Setup boot menu**. When the USB boots, a text menu appears before Windows Setup: install, command prompt, file browser, load a driver, list disks, DiskPart, Registry Editor, restart or shut down. It is an open batch script in boot.wim and replaces Ghost's LaunchBar/Explorer++ WinPE launcher. See [Ghost Spectre reference notes](docs/ghost-spectre-reference.md).
 
 **Post-install tools**
-- GS `gs-toolbox`: **Tiny11 Toolbox** in Start (runs as admin), with a grouped menu or `-Action <name>`. It covers the useful Ghost Toolbox items: winget and Microsoft Store installs (browsers, media, games and launchers, tools, Store inbox apps, VC++ 2005-2022 and DirectX bundles), Store reinstall and inbox-app re-registration, Miracast, .NET 3.5, Defender status and signature update, WinRE, local users, update scan, resume updates, update-cache cleanup, temp/component cleanup (no ResetBase), DISM/sfc repair, event-log clearing, CompactOS, time-zone sync, the classic menu, Take Ownership, notifications, Copilot, Spotlight, dark mode, clipboard history, visual effects, gaming tweaks, hibernation, Fast Startup, SysMain, page file, telemetry tasks and the spooler. UAC and Memory Integrity toggles warn and ask you to type YES first. The full coverage table is in [docs/ghost-spectre-reference.md](docs/ghost-spectre-reference.md). Start menu and desktop shortcuts run `cmd.exe /C "%ProgramFiles%\Tiny11 Toolbox\Toolbox.cmd"`, which relaunches itself elevated with `am_admin`, the same design as Ghost's `run.ghost.cmd am_admin` but in a visible folder. Source: `%ProgramFiles%\Tiny11 Toolbox\Toolbox.ps1`, log: `%ProgramData%\Tiny11Toolbox\toolbox.log`.
+- GS `gs-toolbox`: **DoomedOS Toolbox** in Start (runs as admin), with a grouped menu or `-Action <name>`. It covers the useful Ghost Toolbox items: winget and Microsoft Store installs (browsers, media, games and launchers, tools, Store inbox apps, VC++ 2005-2022 and DirectX bundles), Store reinstall and inbox-app re-registration, Miracast, .NET 3.5, Defender status and signature update, WinRE, local users, update scan, resume updates, update-cache cleanup, temp/component cleanup (no ResetBase), DISM/sfc repair, event-log clearing, CompactOS, time-zone sync, the classic menu, Take Ownership, notifications, Copilot, Spotlight, dark mode, clipboard history, visual effects, gaming tweaks, hibernation, Fast Startup, SysMain, page file, telemetry tasks and the spooler. UAC and Memory Integrity toggles warn and ask you to type YES first. The full coverage table is in [docs/ghost-spectre-reference.md](docs/ghost-spectre-reference.md). Start menu and desktop shortcuts run `cmd.exe /C "%ProgramFiles%\DoomedOS Toolbox\Toolbox.cmd"`, which relaunches itself elevated with `am_admin`, the same design as Ghost's `run.ghost.cmd am_admin` but in a visible folder. Source: `%ProgramFiles%\DoomedOS Toolbox\Toolbox.ps1`, log: `%ProgramData%\Tiny11Toolbox\toolbox.log`.
 - Fork `sec-defender-signatures`: `Update-MpSignature` during setup
 - GS `gs-print-spooler-off` (warning): no printing or Print to PDF until re-enabled
 
@@ -127,7 +205,7 @@ Everything below is unchecked by default, Custom-only and never part of the Tiny
 - GS `gs-mrt-off`: no monthly MSRT
 - GS `gs-biometrics-off`: Windows Hello biometrics off
 
-First-boot actions are written to `%WINDIR%\Setup\Scripts\Tiny11\PostInstall.ps1` and run once from `SetupComplete.cmd`, with a log next to the script. An existing OEM `SetupComplete.cmd` is kept and extended.
+First-boot actions are written to `%WINDIR%\Setup\Scripts\DoomedOS\PostInstall.ps1` and run once from `SetupComplete.cmd`, with a log next to the script. An existing OEM `SetupComplete.cmd` is kept and extended.
 
 ## Ghost Spectre behaviour left out on purpose
 
@@ -147,14 +225,20 @@ First-boot actions are written to `%WINDIR%\Setup\Scripts\Tiny11\PostInstall.ps1
 
 ```
 dotnet test tests\Tiny11Builder.Core.Tests\Tiny11Builder.Core.Tests.csproj -c Release
-pwsh scripts\package.ps1 -Architecture x64     # artifacts\release\Tiny11Builder-fork-<ver>-win-x64.{exe,zip}
+pwsh scripts\package.ps1 -Architecture x64     # artifacts\release\DoomedOS-<ver>-win-x64.zip (+ .sha256)
 ```
-CI (`.github/workflows/build.yml`, windows-latest) runs the PowerShell syntax check, PSScriptAnalyzer, the unit tests (including the guard, feature-catalog and CLI tests), builds x64 and ARM64, and smoke-tests the x64 exe: profiles validate, and Core and locked options are refused.
+`package.ps1` needs the .NET 8 SDK, the Windows SDK (`mt.exe`) and the Visual Studio C++ tools (x64, plus ARM64 for arm64), which builds the launcher from `src/Launcher`. It publishes the app self-contained with ReadyToRun into `lib\`. The script fails if anything other than `DoomedOS.exe`, `lib\` and `extras\` ends up at the top level, or if either exe doesn't require administrator rights or has the wrong architecture.
 
-Upstream tests that check Tiny11 Core behaviour are skipped with a reason (`ForkSkips.Core`), because this fork refuses Core. The upstream PowerShell scripts `tiny11maker.ps1` and `tiny11Coremaker.ps1` were removed: they delete WebView2 and Defender, and the app replaces them. They are still in upstream history.
+CI (`.github/workflows/build.yml`, windows-latest) runs these steps:
+- the PowerShell syntax check, PSScriptAnalyzer and the unit tests (guard, editions, branding, language files, packaging layout, CLI);
+- builds and zips x64 and ARM64, then checks that the zip root holds only `DoomedOS.exe` + `lib` + `extras`;
+- smoke-tests the x64 launcher: editions and profiles validate, Core and locked options are refused, and exit codes pass through;
+- measures launch time (cold and warm, time to the main window) against the previous single-file build and saves a main-window screenshot (`DoomedOS-launch-perf` artifact).
+
+Upstream tests that check Tiny11 Core behaviour are skipped with a reason (`ForkSkips.Core`), because DoomedOS refuses Core. The upstream PowerShell scripts `tiny11maker.ps1` and `tiny11Coremaker.ps1` were removed because they delete WebView2 and Defender. They are still in upstream history.
 
 ## Credits
 
-Tiny11 Builder by [ntdevlabs](https://github.com/ntdevlabs/tiny11builder). Please support upstream: [Sponsor](https://github.com/sponsors/ntdevlabs) · [Ko-fi](https://ko-fi.com/ntdev).
+DoomedOS is based on Tiny11 Builder by [ntdevlabs](https://github.com/ntdevlabs/tiny11builder). The upstream history is kept in this repository.
 Ghost Spectre and Tiny11 images were used only as references, by comparing their registry, files and setup scripts against stock Windows. No code or binaries from them are included.
-[Attribution and distribution notices](NOTICE.md) · [Translation guide](docs/translation.md)
+[Attribution and distribution notices](NOTICE.md) · [Translation guide](docs/translation.md) · [Ghost Spectre reference notes](docs/ghost-spectre-reference.md)

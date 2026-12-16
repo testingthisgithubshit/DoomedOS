@@ -766,7 +766,7 @@
     "Text.SetupMenuCheckHint": "Shows a plain-text menu (setup, command prompt, Notepad, diskpart, drivers) when the USB boots.",
     "Text.TestEveryImageInAVMBeforeInstalling": "Test every image in a VM before installing it on a real PC.",
     "Text.About": "About",
-    "Text.AboutAttribution": "Based on tiny11builder by ntdevlabs (MIT licence). Ghost Spectre-style features are reimplemented from scratch; no Ghost Spectre code or binaries are included.",
+    "Text.AboutAttribution": "Based on tiny11builder by ntdevlabs; see NOTICE.md for attribution. Ghost Spectre-style features are reimplemented from scratch; no Ghost Spectre code or binaries are included.",
     "Edition.barebones.Name": "Barebones",
     "Edition.barebones.Tagline": "The most aggressive safe build: Superlite plus optional features, extra payloads and reserved storage removed. Defender, WebView2 and Windows Update stay.",
     "Edition.barebones.Estimate": "Largest reduction",
