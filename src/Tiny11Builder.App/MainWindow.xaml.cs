@@ -1919,7 +1919,7 @@ public sealed partial class MainWindow : Window
         var contrast = HighContrast;
         if (contrast == appliedContrast) return;
         appliedContrast = contrast;
-        StepNumber.Visibility = contrast ? Visibility.Collapsed : Visibility.Visible;
+        StepNumber.Visibility = Visibility.Collapsed;   // the giant step number was removed from the design
         ToolTipService.SetToolTip(ThemeChoice, contrast ? UiText.FromEnglish("Windows high contrast is on, so colors follow your system settings.") : null);
         ApplyTheme();
         UpdateNavigation();

@@ -655,7 +655,6 @@
                     </Button>
                 </Grid>
                 </Grid>
-                </Grid>
                 <!-- Drawn over the pane so showing it never moves the page. -->
                 <ProgressBar x:Name="BusyBar" IsIndeterminate="True" VerticalAlignment="Top" Margin="16,0,0,0" IsHitTestVisible="False"
                              Visibility="Collapsed" AutomationProperties.Name="Working" local:Translation.Properties="AutomationProperties.Name=Text.Working"/>
