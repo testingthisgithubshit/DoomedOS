@@ -79,9 +79,13 @@ public sealed class UiRefinementTests
         Assert.True(StepNavigation.CanSelect(1, 4, 4, imageReady: false, expertReady: false));
         Assert.False(StepNavigation.CanSelect(4, 1, 4, imageReady: false, expertReady: true));
         Assert.True(StepNavigation.CanSelect(4, 1, 4, imageReady: true, expertReady: true));
-        Assert.False(StepNavigation.CanSelect(3, 2, 4, imageReady: true, expertReady: false));
+        // Choice steps (2-4) stay reachable without risk acceptance; Build settings (5) onward need it.
+        Assert.True(StepNavigation.CanSelect(3, 2, 4, imageReady: true, expertReady: false));
+        Assert.True(StepNavigation.CanSelect(4, 3, 4, imageReady: true, expertReady: false));
+        Assert.False(StepNavigation.CanSelect(5, 4, 5, imageReady: true, expertReady: false));
+        Assert.True(StepNavigation.CanSelect(5, 4, 5, imageReady: true, expertReady: true));
         Assert.False(StepNavigation.CanSelect(5, 2, 2, imageReady: true, expertReady: true));
-        Assert.Contains("advanced-removal", StepNavigation.Hint(2, imageReady: true, expertReady: false));
+        Assert.Contains("risk-acceptance", StepNavigation.Hint(2, imageReady: true, expertReady: false));
     }
 
     [Theory]
