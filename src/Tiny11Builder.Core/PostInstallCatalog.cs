@@ -64,6 +64,14 @@ public static class PostInstallCatalog
 
     public static bool Selected(BuildRecipe recipe) => recipe.SelectedOptions.Any(HasPostInstall);
 
+    public static string ToolboxLauncher()
+    {
+        using var stream = typeof(PostInstallCatalog).Assembly.GetManifestResourceStream("Tiny11Builder.Core.PostInstall.Toolbox.cmd")
+            ?? throw new InvalidOperationException("Toolbox launcher resource is missing.");
+        using var reader = new StreamReader(stream, Encoding.ASCII);
+        return reader.ReadToEnd();
+    }
+
     public static string ToolboxScript()
     {
         using var stream = typeof(PostInstallCatalog).Assembly.GetManifestResourceStream("Tiny11Builder.Core.PostInstall.Toolbox.ps1")
@@ -101,18 +109,22 @@ public static class PostInstallCatalog
         """;
 
     private const string ToolboxShortcut = """
-        $toolbox = Join-Path $env:ProgramFiles 'Tiny11 Toolbox\Toolbox.ps1'
-        if (Test-Path -LiteralPath $toolbox) {
-          $link = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Tiny11 Toolbox.lnk'
+        # Same launch design as Ghost Toolbox (a Start/Desktop shortcut running "cmd.exe /C <launcher> " and a
+        # self-elevating am_admin relaunch), but the launcher lives in a visible folder next to its readable source.
+        $launcher = Join-Path $env:ProgramFiles 'Tiny11 Toolbox\Toolbox.cmd'
+        if (Test-Path -LiteralPath $launcher) {
           $shell = New-Object -ComObject WScript.Shell
-          $shortcut = $shell.CreateShortcut($link)
-          $shortcut.TargetPath = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
-          $shortcut.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $toolbox + '"'
-          $shortcut.Description = 'Opt-in post-install tools. Source: ' + $toolbox
-          $shortcut.Save()
-          # Mark the shortcut "Run as administrator" (SLDF_RUNAS_USER).
-          $bytes = [IO.File]::ReadAllBytes($link); $bytes[0x15] = $bytes[0x15] -bor 0x20; [IO.File]::WriteAllBytes($link, $bytes)
-          Log 'Toolbox shortcut created in Start'
+          foreach ($link in @((Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Tiny11 Toolbox.lnk'),
+                              (Join-Path $env:PUBLIC 'Desktop\Tiny11 Toolbox.lnk'))) {
+            $shortcut = $shell.CreateShortcut($link)
+            $shortcut.TargetPath = Join-Path $env:WINDIR 'System32\cmd.exe'
+            $shortcut.Arguments = '/C "' + $launcher + '"'
+            $shortcut.WorkingDirectory = Split-Path -Parent $launcher
+            $shortcut.IconLocation = (Join-Path $env:WINDIR 'System32\imageres.dll') + ',-109'
+            $shortcut.Description = 'Opt-in post-install tools. Source: ' + (Split-Path -Parent $launcher)
+            $shortcut.Save()
+            Log ('Toolbox shortcut created: ' + $link)
+          }
         }
         """;
 
@@ -187,6 +199,9 @@ public static class PostInstallCatalog
             var path = Path.Combine(toolbox, "Toolbox.ps1");
             File.WriteAllText(path, ToolboxScript(), new UTF8Encoding(true));
             written.Add(Path.GetRelativePath(mount, path));
+            var launcher = Path.Combine(toolbox, "Toolbox.cmd");
+            File.WriteAllText(launcher, ToolboxLauncher(), Encoding.ASCII);
+            written.Add(Path.GetRelativePath(mount, launcher));
         }
         foreach (var file in written) log("Post-install file written: " + file);
         return written;

@@ -24,6 +24,16 @@ This option writes an open batch file, `X:\Windows\System32\Tiny11SetupMenu.cmd`
 ```
 Menu: 1 Install Windows (the default; with the legacy installer it runs `sources\setup.exe`), 2 Command Prompt, 3 Browse files (Notepad's Open dialog), 4 Load driver (`drvload`), 5 List disks and volumes (read-only DiskPart script), 6 DiskPart, 7 Registry Editor, 8 Restart (confirm), 9 Shut down (confirm). It needs no third-party binaries or network access and changes nothing in install.wim.
 
+## How Ghost Toolbox is launched (and what this fork does)
+
+| Ghost Spectre | Tiny11 Toolbox |
+| --- | --- |
+| On an installed system the shortcut runs `"C:\Windows\System32\cmd.exe" /C "C:\Windows\System32\migwiz\dlmanifests\run.ghost.cmd" am_admin`. The script hides among about 80 stock migration `*.man` manifests and component folders. | `%ProgramFiles%\Tiny11 Toolbox\Toolbox.cmd` (launcher) next to `Toolbox.ps1` (readable source), both visible. |
+| `run.ghost.cmd` is **not in install.wim**: neither in `migwiz\dlmanifests` in any of the 6 indexes nor in the extracted copy (`D:\BINDOWS\compare\ghost\2\...\dlmanifests` holds only stock `.man` files and folders). The image ships only `Users\Default\Desktop\Ghost Toolbox.lnk` pointing to `C:\Ghost Toolbox\toolbox.updater.x64.exe`, and that folder is not in the image either. Both are put in place after setup (from the encrypted `update.dll` payload and updater downloads). | Written into the image at build time when `gs-toolbox` is selected. The first-boot script creates the shortcuts. Nothing is downloaded to install the toolbox. |
+| Elevation: line 31 `if not "%1"=="am_admin" (powershell start -verb runas '%0' am_admin & exit /b)`. Without the marker it relaunches itself through UAC with `am_admin`. | Same pattern: `Toolbox.cmd` without `am_admin` relaunches itself through `Start-Process -Verb RunAs` with `am_admin`, then runs `Toolbox.ps1` (which checks again that it is admin). Extra arguments pass through, for example `Toolbox.cmd -Action defender-status`. |
+| Shortcut: Desktop only (Default user profile). | Start menu (`ProgramData\...\Start Menu\Programs\Tiny11 Toolbox.lnk`) and Public Desktop, target `cmd.exe /C "...\Toolbox.cmd"`. |
+| The reference copy `D:\Ghost\run.ghost.cmd` is 1,276,112 bytes, SHA-256 `7951AD3E...98055`, version 1.9.1.59. | n/a |
+
 ## Ghost Toolbox (run.ghost.cmd 1.9.1.59) coverage
 
 The reference was `run.ghost.cmd` (26k lines of batch, read as text only). Ghost downloads most items with a bundled `aria2c` from bit.ly, Google Docs, Dropbox, catbox and archive.org links, unpacks password-protected 7z archives, and elevates with `NSudoLG`. The Tiny11 Toolbox uses winget (community and msstore sources) and built-in Windows tools only.

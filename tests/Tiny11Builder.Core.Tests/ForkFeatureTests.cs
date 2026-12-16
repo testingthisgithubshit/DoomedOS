@@ -98,6 +98,21 @@ public sealed class ForkFeatureTests
     }
 
     [Fact]
+    public void Toolbox_launcher_mirrors_ghost_am_admin_elevation_in_a_visible_folder()
+    {
+        var launcher = PostInstallCatalog.ToolboxLauncher();
+        Assert.All(launcher, c => Assert.True(c < 128));
+        Assert.Contains("am_admin", launcher);
+        Assert.Contains("-Verb RunAs", launcher);
+        Assert.Contains("%~dp0Toolbox.ps1", launcher);
+        foreach (var forbidden in new[] { "http", "migwiz", "dlmanifests", "aria2c", "NSudo", "-EncodedCommand" })
+            Assert.DoesNotContain(forbidden, launcher, StringComparison.OrdinalIgnoreCase);
+        var script = PostInstallCatalog.Script(new BuildRecipe { SelectedOptions = ["gs-toolbox"] });
+        Assert.Contains("Tiny11 Toolbox\\Toolbox.cmd", script);
+        Assert.Contains("Start Menu\\Programs\\Tiny11 Toolbox.lnk", script);
+    }
+
+    [Fact]
     public void Post_install_files_are_written_once_and_keep_an_existing_setupcomplete()
     {
         var mount = Path.Combine(Path.GetTempPath(), "t11-postinstall-" + Guid.NewGuid().ToString("N"));
@@ -109,11 +124,12 @@ public sealed class ForkFeatureTests
             var recipe = new BuildRecipe { Mode = BuildMode.Custom, SelectedOptions = ["gs-toolbox", "t11-telemetry-tasks"] };
             var written = PostInstallCatalog.Write(mount, recipe, _ => { });
             PostInstallCatalog.Write(mount, recipe, _ => { });
-            Assert.Equal(3, written.Count);
+            Assert.Equal(4, written.Count);
             var setup = File.ReadAllText(Path.Combine(scripts, "SetupComplete.cmd"));
             Assert.Contains("echo oem", setup);
             Assert.Equal(1, setup.Split(PostInstallCatalog.Marker).Length - 1);
             Assert.True(File.Exists(Path.Combine(mount, PostInstallCatalog.ToolboxDirectory, "Toolbox.ps1")));
+            Assert.True(File.Exists(Path.Combine(mount, PostInstallCatalog.ToolboxDirectory, "Toolbox.cmd")));
             Assert.True(File.Exists(Path.Combine(mount, PostInstallCatalog.ScriptDirectory, "PostInstall.ps1")));
             Assert.Empty(PostInstallCatalog.Write(mount, new BuildRecipe { SelectedOptions = ["ads"] }, _ => { }));
         }
