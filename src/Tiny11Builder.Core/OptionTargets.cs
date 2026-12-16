@@ -37,7 +37,6 @@ public static class OptionTargets
             targets.Add(@"file:windowssyswow64onedrivesetup.exe");
         }
         // Targets that used to be listed by a second option and are now owned here (same effect).
-        if (id == "t11-media-features") targets.Add("capability:media.windowsmediaplayer");
         if (id == "cleanup") targets.Add("servicing:startcomponentcleanup");
         foreach (var value in PolicyCatalog.ForOption(id))
             targets.Add("registry:" + value.Hive + "/" + value.Key + "/" + value.Name.ToLowerInvariant());

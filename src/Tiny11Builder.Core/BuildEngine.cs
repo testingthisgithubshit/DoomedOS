@@ -330,7 +330,7 @@ public sealed partial class BuildEngine
                     () => dism.RunAsync(token, $"/Image:{mount}", "/Remove-ProvisionedAppxPackage", $"/PackageName:{app.PackageName}")).ConfigureAwait(false);
             Stage("Optional features", "Detecting actual features and capabilities; unavailable choices are reported, not guessed.");
             var featureOptions = CleanupCatalog.Options.Where(o => o.Kind == OptionKind.Feature && recipe.SelectedOptions.Contains(o.Id)).ToArray();
-            var capabilityOptions = CleanupCatalog.Options.Where(o => (o.Kind == OptionKind.Capability || o.Id == "t11-media-features") && recipe.SelectedOptions.Contains(o.Id)).ToArray();
+            var capabilityOptions = CleanupCatalog.Options.Where(o => o.Kind == OptionKind.Capability && recipe.SelectedOptions.Contains(o.Id)).ToArray();
             IReadOnlyDictionary<string, string> features = featureOptions.Length > 0 ?
                 prefetchedFeatures is not null && servicingActions.Length == 0 ? prefetchedFeatures :
                     DismClient.ParseFeatures(await dism.RunAsync(token, $"/Image:{mount}", "/Get-Features").ConfigureAwait(false)) :

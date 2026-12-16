@@ -39,6 +39,8 @@ public sealed partial class BuildEngine
             var rows = outcomes.Where(o => OptionPresentation.StepOf(CleanupCatalog.Options.Single(c => c.Id == o.Id)) == step).ToArray();
             if (rows.Length == 0) continue;
             s.Log($"--- {section}: {rows.Length} ticked item(s) ---");
+            s.Tracking.Plan("stage:" + section, section, section);
+            s.Tracking.Complete("stage:" + section, null);
             foreach (var outcome in rows)
             {
                 var option = CleanupCatalog.Options.Single(c => c.Id == outcome.Id);
@@ -66,6 +68,8 @@ public sealed partial class BuildEngine
     private static void RecordSetupMenuOutcome(BuildSession s, bool applied)
     {
         if (!SetupMenu.Selected(s.Recipe)) return;
+        s.Tracking.Plan("stage:" + ProgressSections.BootImage, ProgressSections.BootImage, ProgressSections.BootImage);
+        s.Tracking.Complete("stage:" + ProgressSections.BootImage, null);
         var title = OptionTitle(CleanupCatalog.Options.Single(c => c.Id == SetupMenu.OptionId));
         if (applied) { s.Tracking.Plan("option:" + SetupMenu.OptionId, ProgressSections.BootImage, title); s.Tracking.Complete("option:" + SetupMenu.OptionId, "Menu script and winpeshl.ini written to the Setup boot image"); }
         else s.Tracking.Skip("option:" + SetupMenu.OptionId, ProgressSections.BootImage, title, "The Setup boot image was not edited");

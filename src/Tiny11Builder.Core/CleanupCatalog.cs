@@ -48,7 +48,7 @@ public static class CleanupCatalog
             ["Language.Handwriting", "Language.OCR", "Language.Speech", "Language.TextToSpeech"]),
         new("legacy-capabilities", "Retired accessories and wallpaper payloads", "Remove WordPad, Steps Recorder, Math Recognizer, legacy Media Player and extended wallpapers where installed.",
             "Optional features", OptionKind.Capability, false, true,
-            ["Microsoft.Windows.WordPad", "App.StepsRecorder", "MathRecognizer", "Microsoft.Windows.Wallpaper.Extended"]),
+            ["Microsoft.Windows.WordPad", "App.StepsRecorder", "MathRecognizer", "Media.WindowsMediaPlayer", "Microsoft.Windows.Wallpaper.Extended"]),
         Feature("xps", "XPS printing", "Disable optional XPS printing and remove its payload.", false, true, "Printing-XPSServices-Features"),
         Feature("workfolders", "Work Folders", "Disable enterprise Work Folders sync and remove its payload.", false, true, "WorkFolders-Client"),
         Feature("legacy", "Legacy Internet Explorer", "Disable the retired Internet Explorer optional feature where present.", true, true,

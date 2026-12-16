@@ -31,7 +31,6 @@ public sealed class OptionTargetTests
         Assert.DoesNotContain(OptionTargets.For("gs-taskbar"), t => t.EndsWith("/taskbarmn", StringComparison.Ordinal) || t.EndsWith("/taskbarda", StringComparison.Ordinal));
         Assert.Contains(OptionTargets.For("oobe"), t => t.EndsWith("/taskbarmn", StringComparison.Ordinal));
         Assert.DoesNotContain(OptionTargets.For("gs-start-web"), t => t.EndsWith("/systempanesuggestionsenabled", StringComparison.Ordinal));
-        Assert.DoesNotContain("capability:media.windowsmediaplayer", OptionTargets.For("legacy-capabilities"));
         Assert.Contains("feature:windowsmediaplayer", OptionTargets.For("t11-media-features"));
     }
 
