@@ -32,7 +32,7 @@ public sealed partial class BuildEngine
         if (s.OptionRowsRecorded) return;
         s.OptionRowsRecorded = true;
         var outcomes = OptionOutcomes.Evaluate(s.Recipe, s.Tracking.Snapshot, s.ProvisionedApps, s.FeatureStates,
-            s.Capabilities, s.FilePresence, s.EdgeRetained);
+            s.Capabilities, s.FilePresence, s.EdgeRetained, s.RegistryFailures);
         foreach (var step in new[] { WizardStep.Components, WizardStep.GhostSpectre, WizardStep.Tiny11Core })
         {
             var section = ProgressSections.ForStep(step);

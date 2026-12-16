@@ -32,13 +32,14 @@ internal static class OptionOutcomes
 
     public static IReadOnlyList<OptionOutcome> Evaluate(BuildRecipe recipe, IReadOnlyList<OperationRecord> operations,
         IReadOnlyList<ProvisionedApp> provisionedApps, IReadOnlyDictionary<string, string> features,
-        IReadOnlyList<RemovalVerification> capabilities, IReadOnlyDictionary<string, bool> filePresence, bool edgeRetained)
+        IReadOnlyList<RemovalVerification> capabilities, IReadOnlyDictionary<string, bool> filePresence, bool edgeRetained,
+        IReadOnlyList<RegistryWriteFailure>? registryFailures = null)
     {
         var result = new List<OptionOutcome>();
         foreach (var option in CleanupCatalog.Options.Where(o => recipe.SelectedOptions.Contains(o.Id, StringComparer.Ordinal)))
         {
             if (option.Id == SetupMenu.OptionId) continue; // reported in the boot-image section
-            result.Add(EvaluateOne(option, recipe, operations, provisionedApps, features, capabilities, filePresence, edgeRetained));
+            result.Add(EvaluateOne(option, recipe, operations, provisionedApps, features, capabilities, filePresence, edgeRetained, registryFailures ?? []));
         }
         return result;
     }
@@ -57,7 +58,7 @@ internal static class OptionOutcomes
 
     private static OptionOutcome EvaluateOne(CleanupOption option, BuildRecipe recipe, IReadOnlyList<OperationRecord> operations,
         IReadOnlyList<ProvisionedApp> apps, IReadOnlyDictionary<string, string> features, IReadOnlyList<RemovalVerification> capabilities,
-        IReadOnlyDictionary<string, bool> files, bool edgeRetained)
+        IReadOnlyDictionary<string, bool> files, bool edgeRetained, IReadOnlyList<RegistryWriteFailure> registryFailures)
     {
         var id = option.Id;
         OperationRecord? Find(string opId) => operations.FirstOrDefault(o => o.Id == opId);
@@ -140,6 +141,13 @@ internal static class OptionOutcomes
         var values = PolicyCatalog.ForOption(id);
         var registry = Find("registry:settings");
         if (registry?.State != BuildOperationState.Completed) return Fail("Offline registry settings were not applied");
+        var refused = registryFailures.Where(f => f.OptionId == id).ToArray();
+        if (refused.Length > 0)
+        {
+            var names = string.Join(", ", refused.Select(f => f.Name.Length == 0 ? f.Key : f.Name));
+            var queued = refused.All(f => f.QueuedForFirstSignIn) ? "; queued for each user's first sign-in" : "";
+            return Fail($"{refused.Length} of {values.Count} registry value(s) refused ({names}): {refused[0].Reason.TrimEnd('.')}{queued}");
+        }
         return Done($"{values.Count} offline registry value(s) written and verified");
     }
 }

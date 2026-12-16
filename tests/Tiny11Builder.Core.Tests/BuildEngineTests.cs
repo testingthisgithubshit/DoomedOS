@@ -378,6 +378,15 @@ internal sealed class FakeRegistry : IOfflineRegistry
     public bool SetupCalled { get; private set; }
     public void Apply(string mount, BuildRecipe recipe, Action<string> log) => LastRecipe = recipe;
     public void ApplySetupBypass(string mount, Action<string> log) => SetupCalled = true;
+    /// <summary>When set, the first value of this option is refused the way Windows refused TaskbarDa.</summary>
+    public string? RefuseOption { get; set; }
+    public IReadOnlyList<RegistryWriteFailure> ApplyTolerant(string mount, BuildRecipe recipe, Action<string> log)
+    {
+        Apply(mount, recipe, log);
+        if (RefuseOption is null) return [];
+        var value = PolicyCatalog.ForOption(RefuseOption)[0];
+        return [new(RefuseOption, value.Hive, value.Key, value.Name, value.Value, "Access is denied.", value.Hive == PolicyHive.DefaultUser)];
+    }
 }
 internal sealed class FakeOperations(List<string> events) : IImageOperations
 {

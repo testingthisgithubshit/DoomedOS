@@ -313,7 +313,7 @@ public sealed class AppChoiceTests
         failing.Runner.FailIso = true;
         var failed = await RunAsync(failing, failing.Recipe);
         failed.Board.Stop(cancelled: false);
-        Assert.Equal("5 of 10 stages done · 1 failed", StageSummary.Describe(failed.Board));
+        Assert.Equal("8 of 10 stages done · 1 failed", StageSummary.Describe(failed.Board));
 
         using var cancelling = new BuildFixture();
         using var cancel = new CancellationTokenSource();
@@ -324,13 +324,33 @@ public sealed class AppChoiceTests
     }
 
     [Fact]
+    public async Task A_refused_registry_value_fails_only_its_option_and_the_build_still_finishes()
+    {
+        using var fixture = new BuildFixture();
+        var option = fixture.Recipe.SelectedOptions.FirstOrDefault(id => PolicyCatalog.ForOption(id).Count > 0);
+        Assert.NotNull(option);
+        fixture.Registry.RefuseOption = option;
+        var run = await RunAsync(fixture, fixture.Recipe);
+        Assert.Null(run.Error);
+        Assert.Contains(run.Board.Stages.SelectMany(s => s.Operations), o => o.State == BuildOperationState.Failed);
+    }
+
+    [Fact]
+    public void Refused_per_user_values_are_queued_for_first_sign_in()
+    {
+        var script = RegistryFallback.Script([new("gs-taskbar", PolicyHive.DefaultUser,
+            @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "TaskbarDa", 0, "Access is denied.", true)]);
+        Assert.Contains(@"reg add ""HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"" /v ""TaskbarDa"" /t REG_DWORD /d ""0"" /f", script);
+    }
+
+    [Fact]
     public void Stages_finished_by_an_earlier_run_count_as_done_in_the_history_heading()
     {
         var board = new BuildStageBoard();
         foreach (var stage in new[] { "Create ISO", "Verify output" })
             board.Apply(new(stage, stage, OperationId: "stage:" + stage, State: BuildOperationState.Pending));
         board.MarkEarlierPhasesDone();
-        Assert.Equal("5 of 10 stages done", StageSummary.Describe(board));
+        Assert.Equal("8 of 10 stages done", StageSummary.Describe(board));
         board.Complete();
         Assert.Equal("All 10 stages done", StageSummary.Describe(board));
         board.Reset();

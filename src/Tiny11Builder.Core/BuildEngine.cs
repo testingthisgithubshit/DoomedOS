@@ -325,9 +325,11 @@ public sealed partial class BuildEngine
                 var matching = apps.Where(a => CleanupCatalog.MatchesApp(option, a)).ToArray();
                 if (matching.Length == 0) tracking.Skip("missing-app:" + option.Id, "Remove apps", option.Title, "Not present in this image");
             }
+            // One app that refuses removal is reported on its row; the rest of the build still runs.
             foreach (var app in appsToRemove)
-                await tracking.RunAsync("app:" + app.PackageName, "Remove apps", $"Remove {app.DisplayName} ({app.PackageName})",
-                    () => dism.RunAsync(token, $"/Image:{mount}", "/Remove-ProvisionedAppxPackage", $"/PackageName:{app.PackageName}")).ConfigureAwait(false);
+                await tracking.TryRunAsync("app:" + app.PackageName, "Remove apps", $"Remove {app.DisplayName} ({app.PackageName})",
+                    () => dism.RunAsync(token, $"/Image:{mount}", "/Remove-ProvisionedAppxPackage", $"/PackageName:{app.PackageName}"),
+                    error => session.AddWarning($"{app.DisplayName} could not be removed and stays in the image: {error.Message}")).ConfigureAwait(false);
             Stage("Optional features", "Detecting actual features and capabilities; unavailable choices are reported, not guessed.");
             var featureOptions = CleanupCatalog.Options.Where(o => o.Kind == OptionKind.Feature && recipe.SelectedOptions.Contains(o.Id)).ToArray();
             var capabilityOptions = CleanupCatalog.Options.Where(o => o.Kind == OptionKind.Capability && recipe.SelectedOptions.Contains(o.Id)).ToArray();
@@ -383,8 +385,9 @@ public sealed partial class BuildEngine
             }
             else
                 foreach (var feature in activeFeatures)
-                    await tracking.RunAsync("feature:" + feature, "Optional features", $"Remove optional feature: {feature}",
-                        () => dism.RunAsync(token, $"/Image:{mount}", "/Disable-Feature", $"/FeatureName:{feature}", "/Remove", "/NoRestart")).ConfigureAwait(false);
+                    await tracking.TryRunAsync("feature:" + feature, "Optional features", $"Remove optional feature: {feature}",
+                        () => dism.RunAsync(token, $"/Image:{mount}", "/Disable-Feature", $"/FeatureName:{feature}", "/Remove", "/NoRestart"),
+                        error => session.AddWarning($"Optional feature {feature} could not be removed: {error.Message}")).ConfigureAwait(false);
             foreach (var option in capabilityOptions)
             {
                 if (!session.Capabilities.Any(c => CapabilityTargets(option).Any(p => c.Name.StartsWith(p + ".", StringComparison.OrdinalIgnoreCase) ||
@@ -415,16 +418,20 @@ public sealed partial class BuildEngine
             await tracking.RunAsync("registry:settings", "Windows settings", "Apply and verify offline Windows settings",
                 () =>
                 {
-                    registry.Apply(mount, recipe, Log);
+                    // A value Windows refuses (for example a protected per-user key) fails only its option, never the build.
+                    session.RegistryFailures = registry.ApplyTolerant(mount, recipe, Log);
+                    foreach (var failure in session.RegistryFailures)
+                        session.AddWarning($"Option '{failure.OptionId}': {failure.Key}\\{failure.Name} was refused ({failure.Reason.TrimEnd('.')})" +
+                            (failure.QueuedForFirstSignIn ? "; queued for first sign-in." : "."));
                     return Task.CompletedTask;
                 }).ConfigureAwait(false);
             if (PostInstallCatalog.Selected(recipe))
-                await tracking.RunAsync("postinstall:files", "Windows settings", "Write the first-boot script and optional Toolbox",
+                await tracking.TryRunAsync("postinstall:files", "Windows settings", "Write the first-boot script and optional Toolbox",
                     () =>
                     {
                         PostInstallCatalog.Write(mount, recipe, Log);
                         return Task.CompletedTask;
-                    }).ConfigureAwait(false);
+                    }, error => session.AddWarning("The first-boot script could not be written; its options are marked failed: " + error.Message)).ConfigureAwait(false);
             File.WriteAllText(Path.Combine(staging, "autounattend.xml"), UnattendBuilder.Create(image, recipe));
             Stage("Advanced payloads", "Applying original-builder and expert payload removals to the offline copy only.");
             if (RemovesComponentPayloads(recipe)) await EnsureNoPendingOperationsAsync(session, token).ConfigureAwait(false);

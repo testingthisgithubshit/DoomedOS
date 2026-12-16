@@ -49,6 +49,7 @@ public sealed partial class BuildEngine
         public Dictionary<string, bool> FilePresence { get; } = new(StringComparer.OrdinalIgnoreCase);
         public bool EdgeRetained { get; set; }
         public bool OptionRowsRecorded { get; set; }
+        public IReadOnlyList<RegistryWriteFailure> RegistryFailures { get; set; } = [];
         public TimeSpan TotalActive => PriorActive + Elapsed.Elapsed;
 
         public void Log(string text) => Tracking.Output(text);

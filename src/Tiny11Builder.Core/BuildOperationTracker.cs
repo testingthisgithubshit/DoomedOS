@@ -177,10 +177,30 @@ internal sealed class BuildOperationTracker(IProgress<BuildProgress>? progress, 
         finally { itemId = null; }
     }
 
+    /// <summary>
+    /// Runs one item whose failure must not stop the build: a failure is recorded on the item and logged, and the
+    /// build continues. Cancellation still propagates. Returns false when the item failed.
+    /// </summary>
+    public async Task<bool> TryRunAsync(string id, string stage, string title, Func<Task> action, Action<Exception>? onFailure = null)
+    {
+        try
+        {
+            await RunAsync(id, stage, title, action).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            log($"WARNING: {title} failed and was skipped; the build continues. {error.Message}");
+            onFailure?.Invoke(error);
+            return false;
+        }
+    }
+
     /// <summary>Records an item that was already carried out earlier in the pipeline as completed.</summary>
     public void Complete(string id, string? detail)
     {
         if (!operations.ContainsKey(id)) throw new InvalidOperationException("Complete needs a planned operation: " + id);
+        Publish(id, BuildOperationState.Running);
         Publish(id, BuildOperationState.Completed, detail);
     }
 
