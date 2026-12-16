@@ -73,7 +73,7 @@ public sealed class CustomBuildOptionsTests
     public void Advanced_groups_and_boot_reduction_are_Custom_only()
     {
         var recipe = new BuildRecipe { Mode = BuildMode.Custom, ExpertAcknowledged = true,
-            SelectedOptions = ["remove-wow64"], ShrinkBootImage = true };
+            SelectedOptions = ["remove-desktop-netfx"], ShrinkBootImage = true }; // remove-wow64 is locked in this fork
         recipe.ValidateOptions();
         Assert.True(SetupInstaller.RequiresBootEdit(recipe));
         Assert.True(SetupInstaller.RequiresLegacy(recipe));

@@ -18,6 +18,7 @@
     <None Include="..\..\src\Tiny11Builder.App\MainWindow.xaml" Link="Deployment\MainWindow.xaml" CopyToOutputDirectory="PreserveNewest"/>
     <None Include="..\..\src\Tiny11Builder.App\app.manifest" Link="Deployment\app.manifest" CopyToOutputDirectory="PreserveNewest"/>
     <None Include="..\..\recipes\*.json" Link="Recipes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+    <None Include="..\..\recipes\profiles\*.json" Link="Recipes\profiles\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\..\src\Tiny11Builder.App\Localization.cs" Link="AppLogic\Localization.cs"/>

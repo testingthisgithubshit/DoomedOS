@@ -119,7 +119,7 @@ public sealed class BuildEngineTests
     public async Task Recipe_round_trip_preserves_exact_choices()
     {
         using var fixture = new BuildFixture();
-        var recipe = fixture.Recipe with { Flavor = BuildFlavor.Core, CoreAcknowledged = true,
+        var recipe = fixture.Recipe with { Flavor = BuildFlavor.Regular, // Core is locked out in this fork
             ExpertAcknowledged = true, ExpertActions = [new(ImageItemKind.Service, "Driver", ExpertActionMode.Disable)] };
         var file = Path.Combine(fixture.Root, "recipe.json");
         recipe.Write(file);
