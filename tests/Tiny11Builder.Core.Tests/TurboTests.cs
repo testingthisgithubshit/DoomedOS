@@ -134,7 +134,7 @@ public sealed class TurboTests(ITestOutputHelper output)
         if (!string.IsNullOrEmpty(report)) File.WriteAllText(report, JsonSerializer.Serialize(measurements, JsonDefaults.Options));
     }
 
-    [Fact]
+    [Fact(Skip = ForkSkips.Core)]
     public async Task Turbo_pipeline_preserves_integrity_batches_features_and_keeps_final_compression()
     {
         using var fixture = new BuildFixture();

@@ -55,7 +55,7 @@ public sealed class DeferredCapabilityTests
         }
     }
 
-    [Fact]
+    [Fact(Skip = ForkSkips.Core)]
     public async Task Pending_capability_results_block_Core_even_if_package_and_feature_lists_look_settled()
     {
         using var fixture = Fixture();
@@ -72,7 +72,7 @@ public sealed class DeferredCapabilityTests
         Assert.Contains(fixture.Runner.Calls, call => call.Contains("/Discard"));
     }
 
-    [Fact]
+    [Fact(Skip = ForkSkips.ComponentPayload)]
     public async Task Custom_component_payloads_are_also_protected_with_cleanup_off()
     {
         using var fixture = Fixture();

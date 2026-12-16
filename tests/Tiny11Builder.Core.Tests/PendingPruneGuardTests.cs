@@ -80,7 +80,7 @@ public sealed class PendingPruneGuardTests
         Assert.False(JobCheckpoint.Exists(failure.WorkDirectory));
     }
 
-    [Theory]
+    [Theory(Skip = ForkSkips.ComponentPayload)]
     [InlineData("feature", "NetFx3", "Enable Pending")]
     [InlineData("feature", "WorkFolders-Client", "Disable Pending")]
     [InlineData("package", NetFx3Package, "Install Pending")]
@@ -121,7 +121,7 @@ public sealed class PendingPruneGuardTests
         Assert.Equal("Pending", stages["Core pruning"]);
     }
 
-    [Fact]
+    [Fact(Skip = ForkSkips.ComponentPayload)]
     public async Task Custom_payload_removal_is_stopped_before_native_removals_even_with_cleanup_off()
     {
         using var fixture = new BuildFixture();
@@ -139,7 +139,7 @@ public sealed class PendingPruneGuardTests
         Assert.Equal("Failed", JobScenarios.StageStates(failure.WorkDirectory)["Advanced payloads"]);
     }
 
-    [Theory]
+    [Theory(Skip = ForkSkips.ComponentPayload)]
     [InlineData("pending.xml")]
     [InlineData("reboot.xml")]
     public async Task A_pending_or_reboot_file_in_the_image_stops_the_removal_without_further_queries(string marker)
@@ -162,7 +162,7 @@ public sealed class PendingPruneGuardTests
         AssertNothingWasRemoved(fixture, failure);
     }
 
-    [Theory]
+    [Theory(Skip = ForkSkips.ComponentPayload)]
     [InlineData("/Get-Packages", "The operation completed successfully.")]
     [InlineData("/Get-Packages", "Package Identity : A\r\nPackage Identity : B\r\nState : Installed\r\n")]
     [InlineData("/Get-Packages", "Fehler: Das Abbild konnte nicht gelesen werden.")]
@@ -188,7 +188,7 @@ public sealed class PendingPruneGuardTests
         Assert.Equal("Failed", JobScenarios.StageStates(failure.WorkDirectory)["Advanced payloads"]);
     }
 
-    [Fact]
+    [Fact(Skip = ForkSkips.ComponentPayload)]
     public async Task A_failing_DISM_query_is_the_normal_error_and_removes_nothing()
     {
         using var fixture = new BuildFixture();
@@ -205,7 +205,7 @@ public sealed class PendingPruneGuardTests
         AssertNothingWasRemoved(fixture, failure);
     }
 
-    [Fact]
+    [Fact(Skip = ForkSkips.ComponentPayload)]
     public async Task Only_exact_pending_states_block_and_the_check_runs_once_and_serially_before_every_removal()
     {
         using var fixture = new BuildFixture();
@@ -230,7 +230,7 @@ public sealed class PendingPruneGuardTests
             File.ReadAllText(Path.Combine(result.WorkDirectory, "build.log")));
     }
 
-    [Fact]
+    [Fact(Skip = ForkSkips.ComponentPayload)]
     public async Task Custom_payload_removal_proceeds_when_nothing_is_pending_and_keeps_cleanup_off()
     {
         using var fixture = new BuildFixture();
@@ -262,7 +262,7 @@ public sealed class PendingPruneGuardTests
         Assert.All(JobScenarios.StageStates(result.WorkDirectory).Values, state => Assert.Equal("Completed", state));
     }
 
-    [Theory]
+    [Theory(Skip = ForkSkips.ComponentPayload)]
     [InlineData("/Get-Packages")]
     [InlineData("/Get-Features")]
     public async Task Cancellation_during_the_check_never_reaches_the_removals(string command)

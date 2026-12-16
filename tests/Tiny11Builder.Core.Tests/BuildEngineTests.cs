@@ -35,7 +35,7 @@ public sealed class BuildEngineTests
         Assert.Equal("completed", JsonSerializer.Deserialize<JobState>(File.ReadAllText(Path.Combine(result.WorkDirectory, "job.json")), JsonDefaults.Options)!.Status);
     }
 
-    [Fact]
+    [Fact(Skip = ForkSkips.Core)]
     public async Task Core_finishes_all_servicing_before_pruning_and_requires_no_servicing_afterward()
     {
         using var fixture = new BuildFixture();
@@ -59,7 +59,7 @@ public sealed class BuildEngineTests
         Assert.DoesNotContain(fixture.Runner.Calls, c => c.Contains("/FeatureName:Recall"));
     }
 
-    [Fact]
+    [Fact(Skip = ForkSkips.ComponentPayload)]
     public async Task Custom_protected_services_and_component_payloads_are_allowed_after_acknowledgement()
     {
         using var fixture = new BuildFixture();

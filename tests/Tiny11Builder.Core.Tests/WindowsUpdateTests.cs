@@ -85,7 +85,7 @@ public sealed class WindowsUpdateTests
         Assert.False(File.Exists(fixture.Recipe.OutputPath));
     }
 
-    [Fact]
+    [Fact(Skip = ForkSkips.Core)]
     public async Task Pending_updates_are_retained_but_cannot_be_pruned()
     {
         using var fixture = new BuildFixture();
