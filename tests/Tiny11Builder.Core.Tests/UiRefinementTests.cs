@@ -40,7 +40,7 @@ public sealed class UiRefinementTests
         Assert.Equal("Disabled", sidebar.Attribute("HorizontalScrollMode")?.Value);
         Assert.Equal("Stretch", sidebar.Attribute("HorizontalContentAlignment")?.Value);
         var layout = Assert.Single(sidebar.Elements(ns + "Grid"));
-        Assert.Equal("16,24,16,20", layout.Attribute("Padding")?.Value);
+        Assert.Equal("12,16,12,12", layout.Attribute("Padding")?.Value);
         Assert.Equal("{Binding ElementName=SidebarScroller, Path=ViewportHeight}", layout.Attribute("MinHeight")?.Value);
         Assert.Null(layout.Attribute("Height"));
         Assert.Equal(["Auto", "*", "Auto"], layout.Element(ns + "Grid.RowDefinitions")!.Elements(ns + "RowDefinition").Select(row => row.Attribute("Height")?.Value));
