@@ -93,7 +93,7 @@ try {
     $build = 'call ' + $quote + $vcvars + $quote + ' ' + $vcTarget + ' >nul && cd /d ' + $quote + $native + $quote + ' && ' +
         'rc /nologo /fo launcher.res launcher.rc && ' +
         'cl /nologo /O1 /W4 /WX /GS /guard:cf /MT /DUNICODE /D_UNICODE launcher.c launcher.res /Fe:' + $quote + $launcherOut + $quote + ' ' +
-        '/link /SUBSYSTEM:WINDOWS /MANIFEST:EMBED /MANIFESTINPUT:launcher.manifest /GUARD:CF /DYNAMICBASE /NXCOMPAT user32.lib shell32.lib'
+        '/link /SUBSYSTEM:WINDOWS /MANIFEST:EMBED /MANIFESTUAC:NO /MANIFESTINPUT:launcher.manifest /GUARD:CF /DYNAMICBASE /NXCOMPAT user32.lib shell32.lib'
     & cmd.exe /d /c $build
     if ($LASTEXITCODE -ne 0) { throw "Building the $Architecture launcher failed." }
     Get-ChildItem -LiteralPath $layout -Filter '*.obj' -File | Remove-Item
