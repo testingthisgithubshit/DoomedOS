@@ -243,8 +243,8 @@ public sealed partial class MainWindow : Window
         UpdateWelcomeLayout();
         UpdateToolsNotice();
         ContentScroller.ChangeView(null, 0, null, disableAnimation: true);
-        if (value == 4) UpdateReview();
-        if (value == 5) UpdateBuildDescription(CreateRecipe());
+        if (value == ReviewStep) UpdateReview();   // was 4/5 before the Ghost Spectre and Tiny11 Core steps were added
+        if (value == BuildStep) UpdateBuildDescription(CreateRecipe());
         UpdateNavigation();
         // A step change can hide the control that had focus; keyboard users should not lose their place.
         DispatcherQueue.TryEnqueue(() => RestoreFocus(focused));
