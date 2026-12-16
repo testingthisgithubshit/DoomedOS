@@ -35,7 +35,7 @@ This fork keeps self-contained deployment, so nothing needs installing, and adds
 ## Using it
 
 ### GUI
-Run `Tiny11Builder.exe`, choose **Tiny11** or **Custom**, and pick your options. **Tiny11 Core is greyed out** (see Locked components). The fork's extra choices are in Custom under these categories: *Fork: Tiny11 extras*, *Fork: Ghost Spectre extras*, *Fork: post-install* and *Fork: security-weakening (off by default)*. You can load a profile from `extras\recipes\profiles\` with **Load recipe**.
+Run `Tiny11Builder.exe`, choose **Tiny11** or **Custom**, and pick your options. **Tiny11 Core is greyed out** (see Locked components). The fork's extra choices are in Custom under these categories: *Fork: Tiny11 extras*, *Fork: Ghost Spectre extras*, *Fork: post-install*, *Fork: installer* and *Fork: security-weakening (off by default)*. You can load a profile from `extras\recipes\profiles\` with **Load recipe**.
 
 ### Command line / config file
 ```
@@ -114,9 +114,10 @@ Everything below is unchecked by default, Custom-only and never part of the Tiny
 
 **Setup**
 - Upstream: `hardware-bypass` (TPM/CPU/RAM/Secure Boot/storage), local account (BypassNRO), device encryption off
+- GS `gs-setup-menu`: **Setup boot menu**. When the USB boots, a text menu appears before Windows Setup: install, command prompt, file browser, load a driver, list disks, DiskPart, Registry Editor, restart or shut down. It is an open batch script in boot.wim and replaces Ghost's LaunchBar/Explorer++ WinPE launcher. See [Ghost Spectre reference notes](docs/ghost-spectre-reference.md).
 
 **Post-install tools**
-- GS `gs-toolbox`: **Tiny11 Toolbox** in Start (runs as admin). It offers winget installs (7-Zip, CPU-Z, GPU-Z, browsers, VLC, VC++/DirectX/.NET runtimes, Steam, OBS, Discord...), Store reinstall, Defender status and signature update, temp and component cleanup (no ResetBase), DISM/sfc repair, .NET 3.5, and reversible toggles for the classic menu, visual effects, hibernation, telemetry tasks and the spooler. UAC and Memory Integrity toggles warn and ask you to type YES first. Source: `%ProgramFiles%\Tiny11 Toolbox\Toolbox.ps1`, log: `%ProgramData%\Tiny11Toolbox\toolbox.log`.
+- GS `gs-toolbox`: **Tiny11 Toolbox** in Start (runs as admin), with a grouped menu or `-Action <name>`. It covers the useful Ghost Toolbox items: winget and Microsoft Store installs (browsers, media, games and launchers, tools, Store inbox apps, VC++ 2005-2022 and DirectX bundles), Store reinstall and inbox-app re-registration, Miracast, .NET 3.5, Defender status and signature update, WinRE, local users, update scan, resume updates, update-cache cleanup, temp/component cleanup (no ResetBase), DISM/sfc repair, event-log clearing, CompactOS, time-zone sync, the classic menu, Take Ownership, notifications, Copilot, Spotlight, dark mode, clipboard history, visual effects, gaming tweaks, hibernation, Fast Startup, SysMain, page file, telemetry tasks and the spooler. UAC and Memory Integrity toggles warn and ask you to type YES first. The full coverage table is in [docs/ghost-spectre-reference.md](docs/ghost-spectre-reference.md). Source: `%ProgramFiles%\Tiny11 Toolbox\Toolbox.ps1`, log: `%ProgramData%\Tiny11Toolbox\toolbox.log`.
 - Fork `sec-defender-signatures`: `Update-MpSignature` during setup
 - GS `gs-print-spooler-off` (warning): no printing or Print to PDF until re-enabled
 
@@ -138,6 +139,7 @@ First-boot actions are written to `%WINDIR%\Setup\Scripts\Tiny11\PostInstall.ps1
 | Disables every network adapter at first boot | Not offered (no benefit, breaks setup). Use the local-account option instead. |
 | Runs as the built-in Administrator / removes FilterAdministratorToken | Not offered. |
 | Sets DisableTaskMgr during setup | Not offered. |
+| Activator, edition switcher, sound mod, driver updater, ViVeTool flags, StartAllBack (Ghost Toolbox) | Not offered. |
 | Unpacks encrypted `update.dll` / `updateau.dll` archives (Ghost Toolbox, autorun.exe, NSudo, ViVeTool flags, wallpapers, fonts, 7-Zip/CPU-Z installers) | Not redistributed. The Toolbox reimplements the useful parts with winget. |
 | UAC never prompts, Memory Integrity off, spooler off | Opt-in only, with warnings, off by default. |
 
