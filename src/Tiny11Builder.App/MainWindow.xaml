@@ -16,46 +16,57 @@
             <Grid.ColumnDefinitions><ColumnDefinition Width="248"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <ScrollViewer x:Name="SidebarScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                           HorizontalScrollMode="Disabled" HorizontalContentAlignment="Stretch">
-                <Grid Padding="16,24,16,20" MinHeight="{Binding ElementName=SidebarScroller, Path=ViewportHeight}">
+                <Grid Padding="12,16,12,12" MinHeight="{Binding ElementName=SidebarScroller, Path=ViewportHeight}">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <StackPanel Spacing="8">
                         <TextBlock Text="BUILD STEPS" FontSize="10" CharacterSpacing="160"
-                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}" Margin="14,0,0,18" local:Translation.Properties="Text=Text.BUILDSTEPS"/>
+                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}" Margin="12,0,0,8" local:Translation.Properties="Text=Text.BUILDSTEPS"/>
                         <ListView x:Name="StepRail" SelectionChanged="OnRailChanged">
-                            <ListViewItem Tag="0"><StackPanel Orientation="Horizontal" Spacing="14"><TextBlock Text="1" FontFamily="Consolas"/><TextBlock Text="Welcome" local:Translation.Properties="Text=Text.Welcome"/></StackPanel></ListViewItem>
-                            <ListViewItem Tag="1"><StackPanel Orientation="Horizontal" Spacing="14"><TextBlock Text="2" FontFamily="Consolas"/><TextBlock Text="Windows image" local:Translation.Properties="Text=Text.WindowsImage"/></StackPanel></ListViewItem>
-                            <ListViewItem Tag="2"><StackPanel Orientation="Horizontal" Spacing="14"><TextBlock Text="3" FontFamily="Consolas"/><TextBlock Text="Choose changes" local:Translation.Properties="Text=Text.ChooseChanges"/></StackPanel></ListViewItem>
-                            <ListViewItem Tag="3"><StackPanel Orientation="Horizontal" Spacing="14"><TextBlock Text="4" FontFamily="Consolas"/><TextBlock Text="Ghost Spectre features" local:Translation.Properties="Text=Step.GhostSpectre"/></StackPanel></ListViewItem>
-                            <ListViewItem Tag="4"><StackPanel Orientation="Horizontal" Spacing="14"><TextBlock Text="5" FontFamily="Consolas"/><TextBlock Text="Tiny11 Core features" local:Translation.Properties="Text=Step.Tiny11Core"/></StackPanel></ListViewItem>
-                            <ListViewItem Tag="5"><StackPanel Orientation="Horizontal" Spacing="14"><TextBlock Text="6" FontFamily="Consolas"/><TextBlock Text="Build settings" local:Translation.Properties="Text=Text.BuildSettings"/></StackPanel></ListViewItem>
-                            <ListViewItem Tag="6"><StackPanel Orientation="Horizontal" Spacing="14"><TextBlock Text="7" FontFamily="Consolas"/><TextBlock Text="Review" local:Translation.Properties="Text=Text.Review"/></StackPanel></ListViewItem>
-                            <ListViewItem Tag="7"><StackPanel Orientation="Horizontal" Spacing="14"><TextBlock Text="8" FontFamily="Consolas"/><TextBlock Text="Create image" local:Translation.Properties="Text=Text.CreateImage"/></StackPanel></ListViewItem>
+                            <ListViewItem Tag="0"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="1" FontFamily="Consolas"/><TextBlock Text="Welcome" local:Translation.Properties="Text=Text.Welcome"/></StackPanel></ListViewItem>
+                            <ListViewItem Tag="1"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="2" FontFamily="Consolas"/><TextBlock Text="Windows image" local:Translation.Properties="Text=Text.WindowsImage"/></StackPanel></ListViewItem>
+                            <ListViewItem Tag="2"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="3" FontFamily="Consolas"/><TextBlock Text="Choose changes" local:Translation.Properties="Text=Text.ChooseChanges"/></StackPanel></ListViewItem>
+                            <ListViewItem Tag="3"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="4" FontFamily="Consolas"/><TextBlock Text="Ghost Spectre features" local:Translation.Properties="Text=Step.GhostSpectre"/></StackPanel></ListViewItem>
+                            <ListViewItem Tag="4"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="5" FontFamily="Consolas"/><TextBlock Text="Tiny11 Core features" local:Translation.Properties="Text=Step.Tiny11Core"/></StackPanel></ListViewItem>
+                            <ListViewItem Tag="5"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="6" FontFamily="Consolas"/><TextBlock Text="Build settings" local:Translation.Properties="Text=Text.BuildSettings"/></StackPanel></ListViewItem>
+                            <ListViewItem Tag="6"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="7" FontFamily="Consolas"/><TextBlock Text="Review" local:Translation.Properties="Text=Text.Review"/></StackPanel></ListViewItem>
+                            <ListViewItem Tag="7"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="8" FontFamily="Consolas"/><TextBlock Text="Create image" local:Translation.Properties="Text=Text.CreateImage"/></StackPanel></ListViewItem>
                         </ListView>
                     </StackPanel>
-                    <StackPanel Grid.Row="2" Spacing="12">
-                        <Border Style="{StaticResource Card}" Padding="16">
+                    <StackPanel Grid.Row="2" Spacing="4">
+                        <Border Style="{StaticResource Card}" Padding="12">
                             <StackPanel Spacing="6">
                                 <TextBlock Text="SELECTED IMAGE" FontSize="10" CharacterSpacing="120" local:Translation.Properties="Text=Text.SELECTEDIMAGE"/>
                                 <TextBlock x:Name="ImageBadge" Text="No image selected" FontWeight="SemiBold" TextWrapping="Wrap" local:Translation.Properties="Text=Image.NoneSelected"/>
                                 <TextBlock Text="Source files are not modified." FontSize="12" Style="{StaticResource Secondary}" local:Translation.Properties="Text=Text.SourceFilesAreNotModified"/>
                             </StackPanel>
                         </Border>
-                        <Button x:Name="ResumeButton" Content="Resume build" Click="OnResume" HorizontalAlignment="Stretch"
+                        <Button x:Name="ResumeButton" Content="Resume build" Click="OnResume" Style="{StaticResource SubtleRailButton}" Margin="0,8,0,0"
                                 AutomationProperties.HelpText="Continue a stopped build from the progress it saved." local:Translation.Properties="Content=Text.ResumeBuild;AutomationProperties.HelpText=Text.ContinueAStoppedBuildFromTheProgressItSaved"/>
-                        <Button x:Name="RecoverButton" Content="Recover workspace" Click="OnRecover" HorizontalAlignment="Stretch" local:Translation.Properties="Content=Text.RecoverWorkspace"/>
-                        <ComboBox x:Name="ThemeChoice" Header="Appearance" SelectionChanged="OnThemeChanged" HorizontalAlignment="Stretch" SelectedIndex="0" local:Translation.Properties="Header=Text.Appearance">
+                        <Button x:Name="RecoverButton" Content="Recover workspace" Click="OnRecover" Style="{StaticResource SubtleRailButton}" local:Translation.Properties="Content=Text.RecoverWorkspace"/>
+                        <Button x:Name="AppSettingsButton" Style="{StaticResource SubtleRailButton}" Margin="0,4,0,0"
+                                AutomationProperties.Name="Settings" AutomationProperties.HelpText="Appearance, interface scale and language">
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <FontIcon Glyph="&#xE713;" FontSize="16"/>
+                                <TextBlock Text="Settings" VerticalAlignment="Center" local:Translation.Properties="Text=Text.BuildSettings"/>
+                            </StackPanel>
+                            <Button.Flyout>
+                                <Flyout Placement="Right">
+                                    <StackPanel Spacing="12" Width="280">
+                                        <ComboBox x:Name="ThemeChoice" Header="Appearance" SelectionChanged="OnThemeChanged" HorizontalAlignment="Stretch" SelectedIndex="0" local:Translation.Properties="Header=Text.Appearance">
                             <ComboBoxItem Content="System" local:Translation.Properties="Content=Text.System"/><ComboBoxItem Content="Light" local:Translation.Properties="Content=Text.Light"/><ComboBoxItem Content="Dark" local:Translation.Properties="Content=Text.Dark"/>
                         </ComboBox>
-                        <ComboBox x:Name="ScaleChoice" Header="Interface scale" SelectionChanged="OnScaleChanged" HorizontalAlignment="Stretch" SelectedIndex="0"
+                                        <ComboBox x:Name="ScaleChoice" Header="Interface scale" SelectionChanged="OnScaleChanged" HorizontalAlignment="Stretch" SelectedIndex="0"
                                   AutomationProperties.Name="Interface scale" local:Translation.Properties="Header=Scale.Header;AutomationProperties.Name=Scale.Header">
                             <ComboBoxItem Content="Auto (Windows scaling)" Tag="0" local:Translation.Properties="Content=Scale.Auto"/><ComboBoxItem Content="100%" Tag="100"/><ComboBoxItem Content="125%" Tag="125"/><ComboBoxItem Content="150%" Tag="150"/><ComboBoxItem Content="175%" Tag="175"/><ComboBoxItem Content="200%" Tag="200"/>
                         </ComboBox>
-                        <ComboBox x:Name="LanguageChoice" Header="Interface language" DisplayMemberPath="Name" SelectionChanged="OnLanguageChanged"
+                                        <ComboBox x:Name="LanguageChoice" Header="Interface language" DisplayMemberPath="Name" SelectionChanged="OnLanguageChanged"
                                   HorizontalAlignment="Stretch" AutomationProperties.Name="Interface language"
                                   AutomationProperties.HelpText="Changes the app interface only, not the language of your Windows image. Missing translations use English." local:Translation.Properties="Header=Text.InterfaceLanguage;AutomationProperties.Name=Text.InterfaceLanguage;AutomationProperties.HelpText=Text.ChangesTheAppInterfaceOnlyNotTheLanguageOf"/>
-                        <StackPanel Spacing="4">
-                            <HyperlinkButton x:Name="AboutButton" Content="About" Click="OnAbout" Padding="0" local:Translation.Properties="Content=Text.About"/>
-                        </StackPanel>
+                                        <HyperlinkButton x:Name="AboutButton" Content="About" Click="OnAbout" Padding="0" local:Translation.Properties="Content=Text.About"/>
+                                    </StackPanel>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
                     </StackPanel>
                 </Grid>
             </ScrollViewer>
@@ -66,8 +77,7 @@
                 <!-- The fixed shell row: Back on the left, Cancel on the right, above the scrolling page and its watermark. -->
                 <Grid x:Name="ShellRow" Padding="28,0,28,0" ColumnSpacing="16">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                    <Button x:Name="BackButton" Click="OnBack" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,12,0,0"
-                            Background="Transparent" BorderThickness="0" Padding="12,8" AutomationProperties.Name="Back" local:Translation.Properties="AutomationProperties.Name=Text.Back">
+                    <Button x:Name="BackButton" Click="OnBack" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,8,0,0" AutomationProperties.Name="Back" local:Translation.Properties="AutomationProperties.Name=Text.Back">
                         <Button.Content>
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <FontIcon Glyph="&#xE72B;" FontSize="16" Opacity="{ThemeResource SubtleIconOpacity}"/>
@@ -89,12 +99,15 @@
                         </StackPanel>
                     </Button>
                 </Grid>
-                <InfoBar x:Name="Notice" Grid.Row="1" IsOpen="False" IsClosable="True" Margin="32,12,32,0">
+                <InfoBar x:Name="Notice" Grid.Row="1" IsOpen="False" IsClosable="True" Margin="24,8,24,0" CornerRadius="8">
+                    <Expander x:Name="NoticeDetails" Header="Details" Visibility="Collapsed" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                        <TextBlock x:Name="NoticeDetailsText" TextWrapping="Wrap" IsTextSelectionEnabled="True" Style="{StaticResource Hint}"/>
+                    </Expander>
                     <InfoBar.ActionButton>
                         <Button x:Name="NoticeButton" Click="OnNoticeAction" Visibility="Collapsed"/>
                     </InfoBar.ActionButton>
                 </InfoBar>
-                <ScrollViewer x:Name="ContentScroller" Grid.Row="2" Padding="32,24,32,24" HorizontalScrollBarVisibility="Disabled"
+                <ScrollViewer x:Name="ContentScroller" Grid.Row="2" Padding="24,16,24,24" HorizontalScrollBarVisibility="Disabled"
                               SizeChanged="OnContentSizeChanged" ViewChanged="OnContentViewChanged">
                     <Grid HorizontalAlignment="Stretch">
                         <Grid x:Name="WelcomePanel" RowSpacing="12">
@@ -104,15 +117,15 @@
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
                             <StackPanel Spacing="8">
-                                <TextBlock x:Name="WelcomeTitle" Text="Welcome" FontSize="56" FontWeight="Light" Opacity="{ThemeResource WelcomeTitleOpacity}"
+                                <TextBlock x:Name="WelcomeTitle" Text="Welcome" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="28" LineHeight="36" FontWeight="SemiBold"
                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" TextWrapping="Wrap"
                                            AutomationProperties.HeadingLevel="Level1" local:Translation.Properties="Text=Text.Welcome"/>
                                 <TextBlock Text="Create a customized Windows 11 ISO. Select an image, choose what to remove, and build the ISO."
-                                           FontSize="16" Style="{StaticResource Secondary}" local:Translation.Properties="Text=Text.CreateACustomizedWindows11ISOSelectAnImage"/>
+                                           Style="{StaticResource PageSubtitle}" local:Translation.Properties="Text=Text.CreateACustomizedWindows11ISOSelectAnImage"/>
                             </StackPanel>
                             <Grid Grid.Row="1" RowSpacing="12">
                                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                                <TextBlock Text="Choose an edition" FontSize="18" FontWeight="SemiBold" local:Translation.Properties="Text=Text.ChooseAnEdition"/>
+                                <TextBlock Text="Choose an edition" Style="{StaticResource SectionTitle}" local:Translation.Properties="Text=Text.ChooseAnEdition"/>
                                 <Grid x:Name="ModeCards" Grid.Row="1" ColumnSpacing="16">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
@@ -158,7 +171,7 @@
                             <TextBlock Text="Windows image" Style="{StaticResource PageHeading}" local:Translation.Properties="Text=Text.WindowsImage"/>
                             <TextBlock x:Name="SourceMode" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" FontSize="13"/>
                             <TextBlock Text="Download the latest Windows 11 from Microsoft, or select an ISO or extracted installation folder. Inspect the image to select an edition."
-                                       Style="{StaticResource Secondary}" local:Translation.Properties="Text=Text.DownloadTheLatestWindows11FromMicrosoftOrSelect"/>
+                                       Style="{StaticResource PageSubtitle}" local:Translation.Properties="Text=Text.DownloadTheLatestWindows11FromMicrosoftOrSelect"/>
                             <Grid x:Name="SourceCards" ColumnSpacing="16" RowSpacing="20">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="0"/></Grid.ColumnDefinitions>
                             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -209,8 +222,8 @@
                         </StackPanel>
                         <StackPanel x:Name="CleanupPanel" Visibility="Collapsed" Spacing="18">
                             <TextBlock Text="Choose changes" Style="{StaticResource PageHeading}" local:Translation.Properties="Text=Text.ChooseChanges"/>
-                            <TextBlock Text="Ticked = this change is applied to your ISO. Unticked = Windows keeps it as is." Style="{StaticResource LegendText}" local:Translation.Properties="Text=Legend.TickedApplied"/>
-                            <TextBlock Text="Fine-tune the edition you picked, or choose every removal yourself. Every change is recorded in the build log." Style="{StaticResource Secondary}" local:Translation.Properties="Text=Text.ChooseTiny11Tiny11CoreOrSelectYourOwnRemovals"/>
+                            <TextBlock Text="Ticked = this change is applied to your ISO. Unticked = Windows keeps it as is." Style="{StaticResource Hint}" local:Translation.Properties="Text=Legend.TickedApplied"/>
+                            <TextBlock Text="Fine-tune the edition you picked, or choose every removal yourself. Every change is recorded in the build log." Style="{StaticResource PageSubtitle}" local:Translation.Properties="Text=Text.ChooseTiny11Tiny11CoreOrSelectYourOwnRemovals"/>
                             <Border Visibility="Collapsed" Style="{StaticResource Card}">
                                 <StackPanel Spacing="14">
                                     <ComboBox x:Name="ModeChoice" Visibility="Collapsed" SelectionChanged="OnModeChanged" SelectedIndex="2">
@@ -336,20 +349,20 @@
                         </StackPanel>
                         <StackPanel x:Name="GhostPanel" Visibility="Collapsed" Spacing="18">
                             <TextBlock Text="Ghost Spectre features" Style="{StaticResource PageHeading}" local:Translation.Properties="Text=Step.GhostSpectre"/>
-                            <TextBlock Text="Ticked = this change is applied to your ISO. Unticked = Windows keeps it as is." Style="{StaticResource LegendText}" local:Translation.Properties="Text=Legend.TickedApplied"/>
-                            <TextBlock Text="Ghost Spectre-style removals, shell tweaks and tools, reimplemented as readable options. Security-weakening items are listed last and need risk acceptance." Style="{StaticResource Secondary}" TextWrapping="Wrap" local:Translation.Properties="Text=Step.GhostSpectreDescription"/>
+                            <TextBlock Text="Ticked = this change is applied to your ISO. Unticked = Windows keeps it as is." Style="{StaticResource Hint}" local:Translation.Properties="Text=Legend.TickedApplied"/>
+                            <TextBlock Text="Ghost Spectre-style removals, shell tweaks and tools, reimplemented as readable options. Security-weakening items are listed last and need risk acceptance." Style="{StaticResource PageSubtitle}" TextWrapping="Wrap" local:Translation.Properties="Text=Step.GhostSpectreDescription"/>
                             <StackPanel x:Name="GhostGroups" Spacing="10"/>
                         </StackPanel>
                         <StackPanel x:Name="CorePanel" Visibility="Collapsed" Spacing="18">
                             <TextBlock Text="Tiny11 Core features" Style="{StaticResource PageHeading}" local:Translation.Properties="Text=Step.Tiny11Core"/>
-                            <TextBlock Text="Ticked = this change is applied to your ISO. Unticked = Windows keeps it as is." Style="{StaticResource LegendText}" local:Translation.Properties="Text=Legend.TickedApplied"/>
-                            <TextBlock Text="Core-style extras: optional payloads, direct payload removals, telemetry and services. Items that would break the locks are shown but cannot be enabled." Style="{StaticResource Secondary}" TextWrapping="Wrap" local:Translation.Properties="Text=Step.Tiny11CoreDescription"/>
+                            <TextBlock Text="Ticked = this change is applied to your ISO. Unticked = Windows keeps it as is." Style="{StaticResource Hint}" local:Translation.Properties="Text=Legend.TickedApplied"/>
+                            <TextBlock Text="Core-style extras: optional payloads, direct payload removals, telemetry and services. Items that would break the locks are shown but cannot be enabled." Style="{StaticResource PageSubtitle}" TextWrapping="Wrap" local:Translation.Properties="Text=Step.Tiny11CoreDescription"/>
                             <StackPanel x:Name="CoreGroups" Spacing="10"/>
                         </StackPanel>
                         <StackPanel x:Name="SettingsPanel" Visibility="Collapsed" Spacing="20">
                             <TextBlock Text="Build settings" Style="{StaticResource PageHeading}" local:Translation.Properties="Text=Text.BuildSettings"/>
                             <TextBlock Text="Choose where to build and how to compress your image."
-                                       Style="{StaticResource Secondary}" local:Translation.Properties="Text=Text.ChooseWhereToBuildAndHowToCompressYour"/>
+                                       Style="{StaticResource PageSubtitle}" local:Translation.Properties="Text=Text.ChooseWhereToBuildAndHowToCompressYour"/>
                             <Border x:Name="CustomMediaSettings" Style="{StaticResource Card}" Visibility="Collapsed">
                                 <StackPanel Spacing="12">
                                     <TextBlock Text="Custom build options" FontSize="22" FontWeight="SemiBold" local:Translation.Properties="Text=CustomMedia.Title"/>
@@ -468,7 +481,7 @@
                         </StackPanel>
                         <StackPanel x:Name="ReviewPanel" Visibility="Collapsed" Spacing="20">
                             <TextBlock Text="Review" Style="{StaticResource PageHeading}" local:Translation.Properties="Text=Text.Review"/>
-                            <TextBlock Text="Check your image, removal set and output before building." Style="{StaticResource Secondary}" local:Translation.Properties="Text=Text.CheckYourImageRemovalSetAndOutputBeforeBuilding"/>
+                            <TextBlock Text="Check your image, removal set and output before building." Style="{StaticResource PageSubtitle}" local:Translation.Properties="Text=Text.CheckYourImageRemovalSetAndOutputBeforeBuilding"/>
                             <Grid x:Name="ReviewCards" ColumnSpacing="16" RowSpacing="16">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="0"/><RowDefinition Height="0"/></Grid.RowDefinitions>
@@ -493,7 +506,7 @@
                             <StackPanel Spacing="12">
                                 <TextBlock x:Name="BuildHeading" Text="Build" Style="{StaticResource PageHeading}" local:Translation.Properties="Text=Text.Build"/>
                                 <TextBlock x:Name="BuildDescription" Text="The selected edition will be copied, modified, compressed and saved as a bootable ISO."
-                                           Style="{StaticResource Secondary}" FontSize="16" local:Translation.Properties="Text=Text.TheSelectedEditionWillBeCopiedModifiedCompressedAnd"/>
+                                           Style="{StaticResource PageSubtitle}" local:Translation.Properties="Text=Text.TheSelectedEditionWillBeCopiedModifiedCompressedAnd"/>
                             </StackPanel>
                             <Border Style="{StaticResource Card}" Padding="32">
                                 <StackPanel Spacing="32">
@@ -611,27 +624,36 @@
                         </StackPanel>
                     </Grid>
                 </ScrollViewer>
-                <TextBlock x:Name="StepNumber" Grid.Row="2" Text="1" FontSize="112" FontWeight="Light"
+                <TextBlock x:Name="StepNumber" Grid.Row="2" Text="1" FontSize="112" FontWeight="Light" Visibility="Collapsed"
                            Opacity="0.10" Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,28,0"
                            IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
-                <Grid x:Name="ActionArea" Grid.Row="3" Padding="32,8,32,24" ColumnSpacing="16">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Grid x:Name="ActionArea" Grid.Row="3" Padding="24,12,24,12" ColumnSpacing="8" MinHeight="64"
+                      BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <TextBlock x:Name="NavigationHint" Grid.Column="0" Style="{StaticResource Hint}" VerticalAlignment="Center" Visibility="Collapsed"
                                AutomationProperties.LiveSetting="Polite"/>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                            <CheckBox x:Name="FooterRiskConsent" Visibility="Collapsed" VerticalAlignment="Center" Margin="0,0,16,0"
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <CheckBox x:Name="FooterRiskConsent" Visibility="Collapsed" VerticalAlignment="Center" Margin="0,0,8,0"
                               Content="I accept the risk of the ticked security-weakening or direct-removal options." Checked="OnFooterRiskConsent" Unchecked="OnFooterRiskConsent"
                               local:Translation.Properties="Content=Risk.FooterConsent"/>
                         <Button x:Name="ResumeRunButton" Visibility="Collapsed" Content="Resume build" Click="OnResumeStopped"
                                 AutomationProperties.HelpText="Continue this build from the progress it saved." local:Translation.Properties="Content=Text.ResumeBuild;AutomationProperties.HelpText=Text.ContinueThisBuildFromTheProgressItSaved"/>
                     </StackPanel>
-                    <Button Grid.Column="2" x:Name="NextButton" MinWidth="140" Click="OnNext" Background="Transparent" BorderThickness="0" Padding="8,4">
-                        <StackPanel Orientation="Horizontal" Spacing="16">
-                            <TextBlock x:Name="ActionLabel" Text="Start" FontSize="32" FontWeight="Light" Opacity="{ThemeResource ActionLabelOpacity}" local:Translation.Properties="Text=Text.Start"/>
-                            <FontIcon x:Name="ActionArrow" Glyph="&#xE72A;" FontSize="24" Opacity="{ThemeResource ActionArrowOpacity}"/>
+                    <Button x:Name="FooterBackButton" Grid.Column="2" Click="OnBack" MinWidth="96" VerticalAlignment="Center" AutomationProperties.Name="Back"
+                            local:Translation.Properties="AutomationProperties.Name=Text.Back">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE72B;" FontSize="14"/>
+                            <TextBlock Text="Back" local:Translation.Properties="Text=Text.Back"/>
                         </StackPanel>
                     </Button>
+                    <Button Grid.Column="3" x:Name="NextButton" MinWidth="120" Click="OnNext" Style="{StaticResource AccentButtonStyle}" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock x:Name="ActionLabel" Text="Start" local:Translation.Properties="Text=Text.Start"/>
+                            <FontIcon x:Name="ActionArrow" Glyph="&#xE72A;" FontSize="14"/>
+                        </StackPanel>
+                    </Button>
+                </Grid>
                 </Grid>
                 </Grid>
                 <!-- Drawn over the pane so showing it never moves the page. -->

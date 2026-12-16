@@ -84,18 +84,26 @@ public sealed partial class MainWindow
         text.Children.Add(title);
         text.Children.Add(new TextBlock { Text = choice.Description, TextWrapping = TextWrapping.Wrap, Style = Resource<Style>("BodyTextBlockStyle"),
             Foreground = Resource<Brush>("TextFillColorSecondaryBrush") });
-        text.Children.Add(new TextBlock { Text = choice.TechnicalDetail, Style = Resource<Style>("CaptionTextBlockStyle"),
-            Foreground = Resource<Brush>("TextFillColorTertiaryBrush") });
-        // The checkbox has no content of its own, so its glyph is always vertically centred beside the title block.
+        // The technical line ("category · id · kind") becomes a small Caption tag under the description.
+        text.Children.Add(new Border
+        {
+            Style = Resource<Style>("OptionTag"),
+            Child = new TextBlock { Text = choice.TechnicalDetail, Style = Resource<Style>("CaptionTextBlockStyle"), TextWrapping = TextWrapping.Wrap,
+                Foreground = Resource<Brush>("TextFillColorTertiaryBrush") }
+        });
+        // SettingsCard layout: checkbox on the left, vertically centred against the text block. The checkbox is a fixed
+        // 32x32 square with no content, so its glyph cannot drop below the text.
         var box = new CheckBox
         {
-            VerticalAlignment = VerticalAlignment.Center, MinWidth = 0, Padding = new Thickness(0), Tag = choice
+            VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center,
+            Width = 32, Height = 32, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0), Margin = new Thickness(0), Tag = choice
         };
         box.SetBinding(Microsoft.UI.Xaml.Controls.Primitives.ToggleButton.IsCheckedProperty,
             new Binding { Source = choice, Path = new PropertyPath(nameof(OptionChoice.Selected)), Mode = BindingMode.TwoWay });
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, choice.Title);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(box, choice.Description);
-        var layout = new Grid { ColumnSpacing = 12 };
+        var layout = new Grid { ColumnSpacing = 12, VerticalAlignment = VerticalAlignment.Center };
         layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         Grid.SetColumn(text, 1);
@@ -154,16 +162,26 @@ public sealed partial class MainWindow
         host.Children.Add(lockedHeading);
         foreach (var item in OptionPresentation.LockedCoreItems)
         {
-            var text = new StackPanel { Spacing = 5, Margin = new Thickness(6, 0, 0, 0) };
+            var text = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
             var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
             title.Children.Add(new FontIcon { Glyph = "\uE72E", FontSize = 14 });
             title.Children.Add(new TextBlock { Text = LockedTitle(item), Style = Resource<Style>("BodyStrongTextBlockStyle"), TextWrapping = TextWrapping.Wrap });
             text.Children.Add(title);
             text.Children.Add(new TextBlock { Text = UiText.GetOrEnglish("Core.LockedKept", "Locked: kept in DoomedOS") + " " + UiText.FromEnglish(item.Why),
                 Style = Resource<Style>("BodyTextBlockStyle"), TextWrapping = TextWrapping.Wrap, Foreground = Resource<Brush>("TextFillColorSecondaryBrush") });
-            var box = new CheckBox { IsEnabled = false, IsChecked = false, HorizontalAlignment = HorizontalAlignment.Stretch, Content = text };
+            var box = new CheckBox
+            {
+                IsEnabled = false, IsChecked = false, Width = 32, Height = 32, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0),
+                VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center
+            };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, LockedTitle(item) + ". " + UiText.GetOrEnglish("Core.LockedKept", "Locked: kept in DoomedOS"));
-            host.Children.Add(new Border { Style = Resource<Style>("OptionRowCard"), Opacity = 0.6, Child = box });
+            var lockedLayout = new Grid { ColumnSpacing = 12 };
+            lockedLayout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            lockedLayout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            Grid.SetColumn(text, 1);
+            lockedLayout.Children.Add(box);
+            lockedLayout.Children.Add(text);
+            host.Children.Add(new Border { Style = Resource<Style>("OptionRowCard"), Opacity = 0.6, Child = lockedLayout });
         }
     }
 

@@ -241,6 +241,7 @@ public sealed partial class MainWindow : Window
         StepNumber.Text = (value + 1).ToString(CultureInfo.InvariantCulture);
         StepNumber.Opacity = 0.10;
         UpdateWelcomeLayout();
+        UpdateToolsNotice();
         ContentScroller.ChangeView(null, 0, null, disableAnimation: true);
         if (value == 4) UpdateReview();
         if (value == 5) UpdateBuildDescription(CreateRecipe());
@@ -253,7 +254,9 @@ public sealed partial class MainWindow : Window
     {
         if (!initialized) return;
         BackButton.IsEnabled = !busy && step > 0 && !completed;
-        BackButton.Visibility = step > 0 && !completed ? Visibility.Visible : Visibility.Collapsed;
+        BackButton.Visibility = Visibility.Collapsed;   // the footer Back button replaces the shell-row one
+        FooterBackButton.IsEnabled = BackButton.IsEnabled;
+        FooterBackButton.Visibility = step > 0 && !completed ? Visibility.Visible : Visibility.Collapsed;
         var expertReady = !RequiresExpertAcknowledgement || ExpertAccepted;
         var canAdvance = step switch
         {
@@ -269,7 +272,6 @@ public sealed partial class MainWindow : Window
             0 => "Start", 6 => "Continue", 7 => "Build", _ => "Next"
         };
         ActionLabel.Text = UiText.FromEnglish(actionLabel);
-        ActionLabel.FontSize = 32;
         Grid.SetColumn(NextButton, 2);
         NextButton.HorizontalAlignment = HorizontalAlignment.Right;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(NextButton, ActionLabel.Text);
@@ -567,9 +569,40 @@ public sealed partial class MainWindow : Window
         BuildBar.IsIndeterminate = false;
     }
 
+    private bool toolsNoticeDismissed;
+    private bool noticeIsTools;
+    private string toolsNoticeTitle = "";
+
+    private void OnToolsNoticeClosed(InfoBar sender, InfoBarClosedEventArgs args)
+    {
+        // Closed by the user (not hidden by leaving the step): stays closed.
+        if (noticeIsTools && step == 1) toolsNoticeDismissed = true;
+    }
+
+    /// <summary>
+    /// The "some installed image tools were skipped" warning concerns the Windows image step only. It is shown there as a
+    /// single line with a Details expander, and hidden on the other steps without being lost.
+    /// </summary>
+    private void UpdateToolsNotice()
+    {
+        if (!noticeIsTools || toolsNoticeDismissed) return;
+        if (step == 1)
+        {
+            if (!Notice.IsOpen) { Notice.Title = toolsNoticeTitle; Notice.IsOpen = true; }
+        }
+        else if (Notice.IsOpen) Notice.IsOpen = false;
+    }
+
     private void ShowNotice(string title, string message, InfoBarSeverity severity = InfoBarSeverity.Informational,
         NoticeAction action = NoticeAction.None, string? details = null)
     {
+        noticeIsTools = title == UiText.Get("Tools.SomeSkipped") || title == UiText.FromEnglish(UiText.Get("Tools.SomeSkipped"));
+        toolsNoticeTitle = UiText.FromEnglish(title);
+        if (noticeIsTools) { toolsNoticeDismissed = false; Notice.Closed -= OnToolsNoticeClosed; Notice.Closed += OnToolsNoticeClosed; }
+        NoticeDetails.Visibility = noticeIsTools && !string.IsNullOrWhiteSpace(details) ? Visibility.Visible : Visibility.Collapsed;
+        NoticeDetails.IsExpanded = false;
+        NoticeDetailsText.Text = details ?? "";
+        if (noticeIsTools) message = "";
         Notice.Title = UiText.FromEnglish(title);
         Notice.Message = ErrorText.Summary(UiText.FromEnglish(message), 400);
         Notice.Severity = severity;
@@ -585,6 +618,7 @@ public sealed partial class MainWindow : Window
         NoticeButton.Content = label;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(NoticeButton, label);
         Notice.IsOpen = true;
+        if (noticeIsTools && step != 1) Notice.IsOpen = false;
     }
 
     private void OnNoticeAction(object sender, RoutedEventArgs args)

@@ -20,10 +20,14 @@ public struct Rect { public int Left, Top, Right, Bottom; }
 
 $env:DOOMEDOS_UI_TEST = '1'
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
-foreach ($step in 'choose', 'ghost', 'core') {
+foreach ($scale in '', '150') {
+foreach ($step in 'welcome', 'image', 'choose', 'ghost', 'core', 'settings', 'review', 'build') {
+    $arguments = @('/ui-test-step', $step)
+    if ($scale) { $arguments += @('/ui-test-scale', $scale) }
+    $suffix = if ($scale) { "-$scale" } else { '' }
     Get-Process -Name $WindowProcess -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep -Milliseconds 500
-    $null = Start-Process -FilePath $Exe -ArgumentList @('/ui-test-step', $step) -PassThru
+    $null = Start-Process -FilePath $Exe -ArgumentList $arguments -PassThru
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $window = $null
     while (!$window -and $clock.Elapsed.TotalSeconds -lt 90) {
@@ -42,10 +46,11 @@ foreach ($step in 'choose', 'ghost', 'core') {
     $bitmap = New-Object System.Drawing.Bitmap $width, $height
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
     $graphics.CopyFromScreen($rect.Left, $rect.Top, 0, 0, $bitmap.Size)
-    $file = Join-Path $OutputDirectory "step-$step.png"
+    $file = Join-Path $OutputDirectory "step-$step$suffix.png"
     $bitmap.Save($file, [System.Drawing.Imaging.ImageFormat]::Png)
     $graphics.Dispose(); $bitmap.Dispose()
     Write-Host "Screenshot: $file ($width x $height)"
     Get-Process -Name $WindowProcess -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+}
 }
 Remove-Item Env:\DOOMEDOS_UI_TEST
