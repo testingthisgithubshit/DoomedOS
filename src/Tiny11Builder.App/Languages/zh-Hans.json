@@ -362,6 +362,7 @@
     "Text.ExpandAStageToSeeEachStepAndAny": "展开阶段可查看各项操作和错误详情。",
     "Text.InterfaceLabelsFollowYourChosenLanguageImageNamesComponent": "界面标签会使用所选语言。映像名称、组件标识符、Windows 工具输出和详细诊断日志可能仍使用英语。",
     "Text.Details": "详细信息",
+    "Text.AppSettings": "设置",
     "Text.BuildDetails": "构建详情",
     "Text.BuildLog": "构建日志",
     "Text.ContinueThisBuildFromTheProgressItSaved": "从已保存的进度继续此构建。",

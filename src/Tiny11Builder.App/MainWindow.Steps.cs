@@ -88,7 +88,7 @@ public sealed partial class MainWindow
         text.Children.Add(new Border
         {
             Style = Resource<Style>("OptionTag"),
-            Child = new TextBlock { Text = choice.TechnicalDetail, Style = Resource<Style>("CaptionTextBlockStyle"), TextWrapping = TextWrapping.Wrap,
+            Child = new TextBlock { Text = choice.TechnicalDetail.Replace("\r", "").Replace("\n", " · "), Style = Resource<Style>("CaptionTextBlockStyle"), TextWrapping = TextWrapping.Wrap,
                 Foreground = Resource<Brush>("TextFillColorTertiaryBrush") }
         });
         // SettingsCard layout: checkbox on the left, vertically centred against the text block. The checkbox is a fixed

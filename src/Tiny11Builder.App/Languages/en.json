@@ -362,6 +362,7 @@
     "Text.ExpandAStageToSeeEachStepAndAny": "Expand a stage to see each step and any error details.",
     "Text.InterfaceLabelsFollowYourChosenLanguageImageNamesComponent": "Interface labels follow your chosen language. Image names, component identifiers, Windows tool output and detailed diagnostic logs may remain in English.",
     "Text.Details": "Details",
+    "Text.AppSettings": "Settings",
     "Text.BuildDetails": "Build details",
     "Text.BuildLog": "Build log",
     "Text.ContinueThisBuildFromTheProgressItSaved": "Continue this build from the progress it saved.",

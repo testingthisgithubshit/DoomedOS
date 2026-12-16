@@ -272,7 +272,6 @@ public sealed partial class MainWindow : Window
             0 => "Start", 6 => "Continue", 7 => "Build", _ => "Next"
         };
         ActionLabel.Text = UiText.FromEnglish(actionLabel);
-        Grid.SetColumn(NextButton, 2);
         NextButton.HorizontalAlignment = HorizontalAlignment.Right;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(NextButton, ActionLabel.Text);
         NavigationHint.Text = StepNavigation.Hint(step, image?.IsSupported == true,
