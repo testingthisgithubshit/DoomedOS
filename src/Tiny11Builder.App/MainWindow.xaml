@@ -44,7 +44,7 @@
                                 AutomationProperties.HelpText="Continue a stopped build from the progress it saved." local:Translation.Properties="Content=Text.ResumeBuild;AutomationProperties.HelpText=Text.ContinueAStoppedBuildFromTheProgressItSaved"/>
                         <Button x:Name="RecoverButton" Content="Recover workspace" Click="OnRecover" Style="{StaticResource SubtleRailButton}" local:Translation.Properties="Content=Text.RecoverWorkspace"/>
                         <Button x:Name="AppSettingsButton" Style="{StaticResource SubtleRailButton}" Margin="0,4,0,0"
-                                AutomationProperties.Name="Settings" AutomationProperties.HelpText="Appearance, interface scale and language" local:Translation.Properties="AutomationProperties.Name=Text.BuildSettings">
+                                AutomationProperties.Name="Settings" local:Translation.Properties="AutomationProperties.Name=Text.BuildSettings">
                             <StackPanel Orientation="Horizontal" Spacing="12">
                                 <FontIcon Glyph="&#xE713;" FontSize="16"/>
                                 <TextBlock Text="Settings" VerticalAlignment="Center" local:Translation.Properties="Text=Text.BuildSettings"/>
