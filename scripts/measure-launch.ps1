@@ -51,7 +51,7 @@ function Measure-Once([bool]$Capture) {
         $graphics.CopyFromScreen($rect.Left, $rect.Top, 0, 0, $bitmap.Size)
         $bitmap.Save($Screenshot, [System.Drawing.Imaging.ImageFormat]::Png)
         $graphics.Dispose(); $bitmap.Dispose()
-        Write-Output "Screenshot: $Screenshot ($width x $height)"
+        Write-Host "Screenshot: $Screenshot ($width x $height)"
     }
     Stop-Launched
     return $elapsed
