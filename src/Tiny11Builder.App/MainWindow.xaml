@@ -376,6 +376,8 @@
                                     <ComboBoxItem Content="Services" Tag="Service" local:Translation.Properties="Content=Kind.Service"/>
                                     <ComboBoxItem Content="Scheduled tasks" Tag="Task" local:Translation.Properties="Content=Kind.Task"/>
                                     <ComboBoxItem Content="Locked" Tag="Locked" local:Translation.Properties="Content=Components.Locked"/>
+                                    <ComboBoxItem Content="Necessary" Tag="Necessary" local:Translation.Properties="Content=Components.Necessary"/>
+                                    <ComboBoxItem Content="Optional" Tag="Optional" local:Translation.Properties="Content=Components.Optional"/>
                                 </ComboBox>
                             </Grid>
                             <TextBlock x:Name="ComponentTotal" Style="{StaticResource Hint}" TextWrapping="Wrap"/>

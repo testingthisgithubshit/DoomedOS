@@ -6,6 +6,17 @@ namespace Tiny11Builder.Core;
 /// <summary>How a component in <see cref="ComponentCatalog"/> is removed or turned off.</summary>
 public enum ComponentKind { App, Capability, Feature, Service, Task, Payload }
 
+/// <summary>How much of Windows relies on a component.</summary>
+public enum ComponentNecessity
+{
+    /// <summary>Safe to remove for most people: bloat, legacy or rarely used extras.</summary>
+    Optional,
+    /// <summary>Removable, but some common Windows feature or app needs it (see NecessityNote).</summary>
+    Necessary,
+    /// <summary>Core part of Windows that DoomedOS keeps; never removable.</summary>
+    Essential
+}
+
 /// <summary>
 /// One removable (or deliberately locked) part of Windows that is not already a choice on the option steps.
 /// Sizes are rounded estimates of the installed footprint ("~"), never measured values for a specific image.
@@ -17,6 +28,20 @@ public sealed record ComponentItem(string Id, ComponentKind Kind, string Group, 
     public string LockReason { get; init; } = "";
     /// <summary>Something people still use may stop working; shown as a caution.</summary>
     public bool Caution { get; init; }
+    /// <summary>Necessity tier; locked items are always Essential.</summary>
+    public ComponentNecessity Necessity { get; init; }
+    /// <summary>Short plain note on what needs a Necessary component.</summary>
+    public string NecessityNote { get; init; } = "";
+    /// <summary>Ids of components this one needs: removing those breaks this one too.</summary>
+    public string[] DependsOn { get; init; } = [];
+    /// <summary>Related-feature family shown as one visual stack ("" = none).</summary>
+    public string StackGroup { get; init; } = "";
+    public string NecessityLabel => Necessity switch
+    {
+        ComponentNecessity.Essential => "Locked · Essential",
+        ComponentNecessity.Necessary => "Necessary",
+        _ => "Optional"
+    };
     public string SizeLabel => ComponentCatalog.SizeLabel(Kind, SizeMB);
     public string SizeBasis => Kind is ComponentKind.Service or ComponentKind.Task ? "disabled only, nothing deleted" :
         "estimate: typical installed size, rounded";
@@ -44,7 +69,7 @@ public static class ComponentCatalog
     private static ComponentItem Locked(ComponentItem item, string reason) => item with { Locked = true, LockReason = reason };
     private static ComponentItem Careful(ComponentItem item) => item with { Caution = true };
 
-    public static IReadOnlyList<ComponentItem> All { get; } =
+    private static IReadOnlyList<ComponentItem> Defined { get; } =
     [
         // ---- Store apps (provisioned Appx) not covered by an option
         App("app-av1", "Media codecs", "AV1 Video Extension", "AV1 video decoding for Photos, Media Player and browsers that use Media Foundation.", 5, "Microsoft.AV1VideoExtension"),
@@ -144,6 +169,142 @@ public static class ComponentCatalog
         Locked(new("payload-boot-drivers", ComponentKind.Payload, "Locked", "Storage, USB, display and input drivers", "Needed to boot and to see disks and screens.", [@"Windows\System32\DriverStore"], 0), "Boot-critical."),
     ];
 
+    /// <summary>Marks an item as needed by a common Windows feature, with a plain note on what needs it.</summary>
+    private static ComponentItem Needed(ComponentItem item, string note) => item with { Necessity = ComponentNecessity.Necessary, NecessityNote = note };
+    private static ComponentItem Requires(ComponentItem item, params string[] ids) => item with { DependsOn = ids };
+
+    private static readonly Dictionary<string, string> StackGroups = new(StringComparer.Ordinal)
+    {
+        ["Printing and scanning"] = "cap-fax-scan|feat-print-to-pdf|feat-lpd-internet-printing|cap-print-management|feat-tiff-ifilter",
+        ["Windows Search"] = "feat-search-indexer|svc-wsearch",
+        ["Linux and virtualization"] = "feat-vmp|feat-wsl|feat-hypervisor-platform|feat-containers|feat-host-guardian",
+        ["Media codecs"] = "app-hevc|app-heif|app-vp9|app-av1|app-webp|app-raw|app-mpeg2|app-avc-encoder",
+        ["Xbox gaming"] = "svc-xbox|task-xbox-save",
+        ["Widgets"] = "app-widgets-runtime",
+        [".NET and PowerShell extras"] = "feat-wcf-port-sharing|svc-nettcp|cap-powershell-ise|feat-powershell-v2",
+        ["Maps and location"] = "task-maps|task-location",
+        ["Web server (IIS)"] = "feat-iis",
+        ["Microsoft Defender"] = "payload-defender|app-defender-ui|cap-sense|feat-defender-definitions|svc-defender",
+        ["Servicing and updates"] = "payload-servicing|svc-update",
+        ["WebView2"] = "payload-webview2|svc-edgeupdate",
+    };
+
+    public static IReadOnlyList<ComponentItem> All { get; } = Classify(Defined);
+
+    private static IReadOnlyList<ComponentItem> Classify(IReadOnlyList<ComponentItem> items)
+    {
+        var needs = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["app-hevc"] = "Playing H.265/HEVC videos (phone and camera video, some films).",
+            ["app-heif"] = "Opening HEIC/HEIF photos from iPhones and many Android phones.",
+            ["app-vp9"] = "VP9 video on the web and in some apps.",
+            ["app-av1"] = "AV1 video from streaming sites and newer cameras.",
+            ["app-webp"] = "WebP images in Photos and Explorer thumbnails.",
+            ["app-raw"] = "Thumbnails and previews of camera RAW photos.",
+            ["app-mpeg2"] = "DVD and broadcast MPEG-2 video.",
+            ["app-avc-encoder"] = "H.264 video encoding in some capture and editing apps.",
+            ["cap-hello-face"] = "Signing in with Windows Hello face recognition.",
+            ["cap-openssh-client"] = "The ssh and scp commands (remote shells, Git over SSH).",
+            ["cap-vbscript"] = "Old .vbs scripts, some installers and logon scripts.",
+            ["cap-fonts"] = "Showing East Asian and other scripts that use the supplemental fonts.",
+            ["cap-onesync"] = "Mail and contacts sync for Exchange ActiveSync accounts.",
+            ["feat-print-to-pdf"] = "Saving documents as PDF with Microsoft Print to PDF.",
+            ["feat-search-indexer"] = "Fast Start and Explorer search, including file contents.",
+            ["svc-wsearch"] = "Fast Start and Explorer search; runs the search indexer.",
+            ["feat-mstsc"] = "Connecting to other PCs with Remote Desktop.",
+            ["feat-wsl"] = "Running Linux with Windows Subsystem for Linux.",
+            ["feat-vmp"] = "WSL 2 and Android or emulator apps.",
+            ["feat-hypervisor-platform"] = "Hardware acceleration in VirtualBox, VMware or QEMU.",
+            ["svc-sysmain"] = "App prefetching; noticeable mainly on hard drives.",
+            ["svc-xbox"] = "Xbox and Game Pass sign-in, cloud saves and Xbox accessories.",
+            ["svc-diagnostics"] = "Windows troubleshooters and problem detection.",
+            ["svc-hotspot"] = "Mobile hotspot and sharing this PC's internet connection.",
+            ["svc-smartcard"] = "Smart card readers and virtual smart cards.",
+            ["svc-iphelper"] = "IPv6 transition tunnels and some VPN clients.",
+            ["task-xbox-save"] = "Cloud save sync for Xbox and Game Pass games.",
+            ["app-start-experiences"] = "Start menu companion and recommendation panels.",
+        };
+        var depends = new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            // WSL 2 runs on the Virtual Machine Platform.
+            ["feat-wsl"] = ["feat-vmp"],
+            // The Windows Search service runs the search indexer.
+            ["svc-wsearch"] = ["feat-search-indexer"],
+            // The Xbox cloud-save task runs through the Xbox Live game save service.
+            ["task-xbox-save"] = ["svc-xbox"],
+            // Net.Tcp Port Sharing is installed by the WCF TCP port sharing feature.
+            ["svc-nettcp"] = ["feat-wcf-port-sharing"],
+        };
+        var groupOf = StackGroups.SelectMany(g => g.Value.Split('|').Select(id => (id, g.Key)))
+            .ToDictionary(x => x.id, x => x.Key, StringComparer.Ordinal);
+        return items.Select(item =>
+        {
+            var result = item;
+            if (item.Locked) result = result with { Necessity = ComponentNecessity.Essential };
+            else if (needs.TryGetValue(item.Id, out var note)) result = result with { Necessity = ComponentNecessity.Necessary, NecessityNote = note };
+            if (depends.TryGetValue(item.Id, out var deps)) result = result with { DependsOn = deps };
+            if (groupOf.TryGetValue(item.Id, out var group)) result = result with { StackGroup = group };
+            return result;
+        }).ToArray();
+    }
+
+    /// <summary>Order of stack groups: the base item first, then the items that need it.</summary>
+    public static IReadOnlyList<ComponentItem> StackOrder(string group)
+    {
+        var members = All.Where(item => item.StackGroup == group).ToArray();
+        var ids = StackGroups.TryGetValue(group, out var order) ? order.Split('|') : [];
+        return members.OrderBy(item => Array.IndexOf(ids, item.Id)).ToArray();
+    }
+
+    /// <summary>Removable components that (directly or indirectly) need <paramref name="id"/>.</summary>
+    public static IReadOnlyList<ComponentItem> Dependents(string id)
+    {
+        var found = new List<ComponentItem>();
+        var queue = new Queue<string>([id]);
+        while (queue.Count > 0)
+        {
+            var current = queue.Dequeue();
+            foreach (var item in All.Where(i => !i.Locked && i.DependsOn.Contains(current, StringComparer.Ordinal) && !found.Contains(i)))
+            {
+                found.Add(item);
+                queue.Enqueue(item.Id);
+            }
+        }
+        return found;
+    }
+
+    /// <summary>Dependency problems: missing ids, self or circular links, a locked item needing a removable one, removable items needing locked ones.</summary>
+    public static IReadOnlyList<string> DependencyProblems()
+    {
+        var problems = new List<string>();
+        foreach (var item in All)
+            foreach (var dep in item.DependsOn)
+            {
+                var parent = Find(dep);
+                if (parent is null) { problems.Add($"{item.Id} depends on missing {dep}"); continue; }
+                if (dep == item.Id) problems.Add($"{item.Id} depends on itself");
+                if (item.Locked && !parent.Locked) problems.Add($"locked {item.Id} depends on removable {dep}");
+                if (!item.Locked && parent.Locked) problems.Add($"{item.Id} depends on locked {dep}");
+                if (item.StackGroup.Length > 0 && parent.StackGroup != item.StackGroup) problems.Add($"{item.Id} and {dep} are in different stacks");
+            }
+        foreach (var item in All)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var stack = new Stack<string>(item.DependsOn);
+            while (stack.Count > 0)
+            {
+                var id = stack.Pop();
+                if (id == item.Id) { problems.Add($"circular dependency through {item.Id}"); break; }
+                if (!seen.Add(id)) continue;
+                foreach (var dep in Find(id)?.DependsOn ?? []) stack.Push(dep);
+            }
+        }
+        foreach (var (group, ids) in StackGroups)
+            foreach (var id in ids.Split('|'))
+                if (Find(id) is null) problems.Add($"stack {group} lists missing {id}");
+        return problems.Distinct(StringComparer.Ordinal).ToArray();
+    }
+
     public static ComponentItem? Find(string id) => All.FirstOrDefault(item => item.Id == id);
 
     public static IReadOnlyList<ComponentItem> Selected(IEnumerable<string> ids, ComponentKind? kind = null)
@@ -176,6 +337,15 @@ public static class ComponentCatalog
     public static string FormatMB(double mb) => mb >= 1000 ?
         "~" + (mb / 1000).ToString("0.#", CultureInfo.InvariantCulture) + " GB" :
         "~" + mb.ToString("0", CultureInfo.InvariantCulture) + " MB";
+
+    /// <summary>The selected removable component ids plus every removable component that needs one of them.</summary>
+    public static string[] WithDependents(IEnumerable<string> ids)
+    {
+        var set = Selected(ids).Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var id in set.ToArray())
+            foreach (var dependent in Dependents(id)) set.Add(dependent.Id);
+        return All.Where(item => set.Contains(item.Id)).Select(item => item.Id).ToArray();
+    }
 
     public static double TotalMB(IEnumerable<string> ids) => Selected(ids).Sum(item => item.SizeMB);
 
@@ -211,30 +381,34 @@ public static class ComponentCatalog
         text.Append("# DoomedOS component catalog\n\n");
         text.Append("Generated from ComponentCatalog and CleanupCatalog (a test keeps this file in sync). Sizes are rounded estimates of the installed footprint, marked ~; ");
         text.Append("they are not measurements of a particular image. A compressed ISO shrinks by roughly a third to a half of the installed size. Services and tasks are only disabled, so they free no disk space.\n\n");
+        text.Append("Necessity: **Locked · Essential** = core parts kept by DoomedOS; **Necessary** = removable, but a common Windows feature or app needs it (see the note); **Optional** = safe to remove for most people. ");
+        text.Append("Requires lists components this one needs: removing the listed component also removes it. Stack groups related features together in the app.\n\n");
         text.Append("Locked items are never removed: Defender, WebView2, the servicing stack and anything that breaks updates, recovery or boot.\n\n");
         text.Append("Options: " + CleanupCatalog.Options.Count + ". Extra components: " + All.Count(i => !i.Locked) + " removable, " + All.Count(i => i.Locked) + " locked.\n\n");
         text.Append("## Options (Choose, Ghost Spectre and Tiny11 Core steps)\n\n| Step | Id | Title | Kind | Size |\n|---|---|---|---|---|\n");
         foreach (var option in CleanupCatalog.Options.OrderBy(o => OptionPresentation.StepOf(o)).ThenBy(o => o.Id, StringComparer.Ordinal))
             text.Append("| " + OptionPresentation.StepOf(option) + " | " + option.Id + " | " + Cell(option.Title) + " | " + option.Kind + " | " + OptionSizeLabel(option) + " |\n");
-        text.Append("\n## Extra components (Remove components step)\n\n| Group | Id | Title | Kind | Size | Size basis | Targets | Status |\n|---|---|---|---|---|---|---|---|\n");
+        text.Append("\n## Extra components (Remove components step)\n\n| Group | Id | Title | Kind | Size | Size basis | Targets | Status | Necessity | Needed by / note | Requires | Stack |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n");
         foreach (var item in All.OrderBy(i => i.Locked).ThenBy(i => i.Group, StringComparer.Ordinal).ThenBy(i => i.Id, StringComparer.Ordinal))
             text.Append("| " + Cell(item.Group) + " | " + item.Id + " | " + Cell(item.Title) + " | " + item.Kind + " | " + item.SizeLabel + " | " + item.SizeBasis + " | " +
                         Cell(string.Join(", ", item.Targets)) + " | " +
-                        (item.Locked ? "Locked: " + Cell(item.LockReason) : item.Caution ? "Removable (caution)" : "Removable") + " |\n");
+                        (item.Locked ? "Locked: " + Cell(item.LockReason) : item.Caution ? "Removable (caution)" : "Removable") + " | " +
+                        item.NecessityLabel + " | " + Cell(item.NecessityNote) + " | " + Cell(string.Join(", ", item.DependsOn)) + " | " + Cell(item.StackGroup) + " |\n");
         return text.ToString();
     }
 
     public static string Csv()
     {
-        var text = new StringBuilder("source,id,title,kind,group,size_mb_approx,size_label,size_basis,locked,targets\n");
+        var text = new StringBuilder("source,id,title,kind,group,size_mb_approx,size_label,size_basis,locked,targets,necessity,necessity_note,requires,stack\n");
         foreach (var option in CleanupCatalog.Options)
             text.Append(string.Join(",", "option", option.Id, Quote(option.Title), option.Kind, OptionPresentation.StepOf(option),
                 OptionSizeMB(option.Id).ToString(CultureInfo.InvariantCulture), Quote(OptionSizeLabel(option)), "estimate", "false",
-                Quote(string.Join(";", OptionTargets.For(option.Id))))).Append('\n');
+                Quote(string.Join(";", OptionTargets.For(option.Id))), "", "", "", "")).Append('\n');
         foreach (var item in All)
             text.Append(string.Join(",", "component", item.Id, Quote(item.Title), item.Kind, Quote(item.Group),
                 item.SizeMB.ToString(CultureInfo.InvariantCulture), Quote(item.SizeLabel), Quote(item.SizeBasis), item.Locked ? "true" : "false",
-                Quote(string.Join(";", item.Targets)))).Append('\n');
+                Quote(string.Join(";", item.Targets)), item.NecessityLabel, Quote(item.NecessityNote),
+                Quote(string.Join(";", item.DependsOn)), Quote(item.StackGroup))).Append('\n');
         return text.ToString();
     }
 

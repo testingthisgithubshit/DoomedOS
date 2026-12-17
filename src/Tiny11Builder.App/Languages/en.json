@@ -811,6 +811,8 @@
     "Components.LockedHeading": "Locked (kept in DoomedOS)",
     "Components.NoMatch": "No component matches the search.",
     "Components.Total": "Selected: {0} components, estimated saving {1} installed ({2} services/tasks disabled only).",
-    "Review.Savings": "Estimated saving (installed size, rounded): options {0}, extra components {1}, total {2}."
+    "Review.Savings": "Estimated saving (installed size, rounded): options {0}, extra components {1}, total {2}.",
+    "Components.Necessary": "Necessary",
+    "Components.Optional": "Optional"
   }
 }

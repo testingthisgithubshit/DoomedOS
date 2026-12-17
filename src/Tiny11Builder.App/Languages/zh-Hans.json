@@ -811,6 +811,8 @@
     "Components.LockedHeading": "已锁定（DoomedOS 保留）",
     "Components.NoMatch": "没有匹配搜索的组件。",
     "Components.Total": "已选择：{0} 个组件，估计节省 {1}（安装后）（{2} 个服务/任务仅禁用）。",
-    "Review.Savings": "估计节省（安装后大小，取整）：选项 {0}，额外组件 {1}，合计 {2}。"
+    "Review.Savings": "估计节省（安装后大小，取整）：选项 {0}，额外组件 {1}，合计 {2}。",
+    "Components.Necessary": "必要",
+    "Components.Optional": "可选"
   }
 }
