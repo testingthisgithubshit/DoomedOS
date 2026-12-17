@@ -22,6 +22,8 @@
     <None Include="..\..\src\Launcher\launcher.c" Link="Deployment\launcher.c" CopyToOutputDirectory="PreserveNewest"/>
     <None Include="..\..\src\Launcher\launcher.manifest" Link="Deployment\launcher.manifest" CopyToOutputDirectory="PreserveNewest"/>
     <None Include="..\..\scripts\package.ps1" Link="Deployment\package.ps1" CopyToOutputDirectory="PreserveNewest"/>
+    <None Include="..\..\docs\components.md" Link="Docs\components.md" CopyToOutputDirectory="PreserveNewest"/>
+    <None Include="..\..\docs\components.csv" Link="Docs\components.csv" CopyToOutputDirectory="PreserveNewest"/>
     <None Include="..\..\recipes\*.json" Link="Recipes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
     <None Include="..\..\recipes\profiles\*.json" Link="Recipes\profiles\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
   </ItemGroup>

@@ -34,7 +34,7 @@ public sealed partial class MainWindow
             selectedEdition = "compact";
             UpdateModePresentation();
             UpdateCounts();
-            reached = 7;
+            reached = 8;
             if (scale is 100 or 125 or 150 or 175 or 200)
             {
                 ScaleChoice.SelectedIndex = scale switch { 100 => 1, 125 => 2, 150 => 3, 175 => 4, _ => 5 };
@@ -44,7 +44,7 @@ public sealed partial class MainWindow
             GoStep(which switch
             {
                 "welcome" => 0, "image" or "source" => 1, "ghost" => 3, "core" => 4,
-                "settings" => 5, "review" => 6, "build" => 7, _ => 2
+                "components" => 5, "settings" => 6, "review" => 7, "build" => 8, _ => 2
             });
         });
     }

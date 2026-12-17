@@ -41,7 +41,6 @@
     "recall-feature",
     "ads",
     "privacy",
-    "copilot",
     "widgets",
     "search",
     "onedrive",
@@ -52,7 +51,6 @@
     "reserved-storage",
     "device-encryption",
     "t11-telemetry",
-    "t11-telemetry-tasks",
     "t11-sandbox",
     "t11-smb1-and-legacy",
     "t11-media-features"

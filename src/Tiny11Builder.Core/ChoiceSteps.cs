@@ -9,7 +9,7 @@ public static class ChoiceSteps
 {
     private static readonly HashSet<string> DirectPayloads = new(StringComparer.Ordinal)
     {
-        "remove-desktop-netfx", "remove-ime-files", "remove-speech-files", "remove-print-drivers", "remove-extra-media"
+        "remove-desktop-netfx", "remove-ime-files", "remove-print-drivers", "remove-extra-media"
     };
 
     public static bool IsDirectPayload(string id) => DirectPayloads.Contains(id);

@@ -6,13 +6,13 @@ public static class BuildProfiles
     public sealed record Profile(string Name, string Description, Func<BuildRecipe> Create);
 
     private static readonly string[] Tiny11Extras =
-        ["t11-telemetry", "t11-telemetry-tasks", "t11-sandbox", "t11-smb1-and-legacy", "t11-media-features"];
+        ["t11-telemetry", "t11-sandbox", "t11-smb1-and-legacy", "t11-media-features"];
 
-    private static readonly string[] GhostApps = ["gs-store", "gs-inbox-tools", "gs-widgets-app", "gs-crossdevice", "gs-web-media"];
+    private static readonly string[] GhostApps = ["gs-store", "gs-inbox-tools", "widgets", "phone", "gs-web-media"];
 
     private static readonly string[] GhostSafeTweaks =
     [
-        "gs-consumer-reinstall", "gs-explorer", "gs-context-menu", "gs-taskbar", "gs-start-web", "gs-visual-performance",
+        "gs-consumer-reinstall", "gs-explorer", "gs-context-menu", "gs-taskbar", "gs-visual-performance",
         "gs-gamedvr", "gs-error-reporting", "gs-startup-delay", "gs-services-trim", "gs-toolbox"
     ];
 
@@ -31,7 +31,7 @@ public static class BuildProfiles
             // Modern laptop target: keep the hardware checks and automatic device encryption that the Tiny11 preset turns off.
             () => Custom(CleanupCatalog.ForMode(BuildMode.Tiny11).Where(id => id is not ("hardware-bypass" or "device-encryption"))
                 .Concat(Tiny11Extras)
-                .Concat(["gs-consumer-reinstall", "gs-explorer", "gs-start-web", "gs-gamedvr", "gs-error-reporting",
+                .Concat(["gs-consumer-reinstall", "gs-explorer", "gs-gamedvr", "gs-error-reporting",
                          "gs-startup-delay", "gs-services-trim", "gs-wu-drivers-off", "gs-toolbox", "sec-defender-signatures"]),
                 localAccount: true)),
         new("tiny11-safe",
@@ -40,7 +40,7 @@ public static class BuildProfiles
         new("ghost-style-safe",
             "Ghost Spectre-style result (no Store or inbox tools, tuned shell, Toolbox) with Ghost's security-weakening defaults left out.",
             () => Custom(CleanupCatalog.ForMode(BuildMode.Tiny11).Concat(GhostApps).Concat(GhostSafeTweaks)
-                .Concat(["t11-telemetry", "t11-telemetry-tasks", "gs-fast-startup-off", "hardware-bypass", "sec-defender-signatures"]),
+                .Concat(["t11-telemetry", "gs-fast-startup-off", "hardware-bypass", "sec-defender-signatures"]),
                 localAccount: true)),
     ];
 

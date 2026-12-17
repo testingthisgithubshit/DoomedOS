@@ -40,12 +40,14 @@ public static class PolicyCatalog
                 User(@"Software\Microsoft\InputPersonalization", "RestrictImplicitTextCollection", 1);
                 User(@"Software\Microsoft\InputPersonalization\TrainedDataStore", "HarvestContacts", 0);
                 break;
-            case "copilot":
+            case "copilot-app":
                 Machine(@"Policies\Microsoft\Windows\WindowsCopilot", "TurnOffWindowsCopilot", 1);
                 User(@"Software\Policies\Microsoft\Windows\WindowsCopilot", "TurnOffWindowsCopilot", 1);
+                User(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "ShowCopilotButton", 0);
+                break;
+            case "recall-feature":
                 Machine(@"Policies\Microsoft\Windows\WindowsAI", "DisableAIDataAnalysis", 1);
                 User(@"Software\Policies\Microsoft\Windows\WindowsAI", "DisableAIDataAnalysis", 1);
-                User(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "ShowCopilotButton", 0);
                 break;
             case "widgets":
                 Machine(@"Policies\Microsoft\Dsh", "AllowNewsAndInterests", 0);
@@ -54,6 +56,10 @@ public static class PolicyCatalog
                 User(@"Software\Policies\Microsoft\Windows\Explorer", "DisableSearchBoxSuggestions", 1);
                 Machine(@"Policies\Microsoft\Windows\Windows Search", "AllowCloudSearch", 0);
                 Machine(@"Policies\Microsoft\Windows\Windows Search", "EnableDynamicContentInWSB", 0);
+                User(@"Software\Microsoft\Windows\CurrentVersion\Search", "BingSearchEnabled", 0);
+                User(@"Software\Microsoft\Windows\CurrentVersion\Search", "CortanaConsent", 0);
+                User(@"Software\Microsoft\Windows\CurrentVersion\SearchSettings", "IsDynamicSearchBoxEnabled", 0);
+                User(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_IrisRecommendations", 0);
                 break;
             case "onedrive":
                 Machine(@"Policies\Microsoft\Windows\OneDrive", "DisableFileSyncNGSC", 1);
@@ -111,12 +117,6 @@ public static class PolicyCatalog
                 // TaskbarDa is a protected taskbar preference: writing it offline failed with access denied (Win32 5)
                 // on Windows 11 build 26300. Widgets are hidden by the "widgets" policy (AllowNewsAndInterests) instead.
                 User(@"Software\Microsoft\Windows\CurrentVersion\Search", "SearchboxTaskbarMode", 1);
-                break;
-            case "gs-start-web":
-                User(@"Software\Microsoft\Windows\CurrentVersion\Search", "BingSearchEnabled", 0);
-                User(@"Software\Microsoft\Windows\CurrentVersion\Search", "CortanaConsent", 0);
-                User(@"Software\Microsoft\Windows\CurrentVersion\SearchSettings", "IsDynamicSearchBoxEnabled", 0);
-                User(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_IrisRecommendations", 0);
                 break;
             case "gs-visual-performance":
                 User(@"Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects", "VisualFXSetting", 3);

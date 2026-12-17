@@ -43,15 +43,15 @@ public static class PostInstallCatalog
     // (Sense, WdNisSvc, SgrmBroker, SENS, TabletInputService and WbioSrvc were left out).
     private static readonly string[] RarelyUsedServices =
     [
-        "DiagTrack", "dmwappushservice", "MapsBroker", "RetailDemo", "PeerDistSvc", "SmsRouter", "PhoneSvc", "SEMgrSvc",
+        "MapsBroker", "RetailDemo", "PeerDistSvc", "SmsRouter", "PhoneSvc", "SEMgrSvc",
         "UevAgentService", "AssignedAccessManagerSvc", "CscService", "PNRPsvc", "p2psvc", "p2pimsvc", "PNRPAutoReg",
         "WMPNetworkSvc", "Fax", "lfsvc", "wisvc", "RemoteRegistry",
     ];
 
     private static readonly string[] ScriptOptions =
-        ["t11-telemetry-tasks", "gs-services-trim", "gs-print-spooler-off", "gs-hibernation-off", "gs-toolbox", "sec-defender-signatures"];
+        ["t11-telemetry", "gs-services-trim", "gs-print-spooler-off", "gs-hibernation-off", "gs-toolbox", "sec-defender-signatures"];
 
-    public static IReadOnlyList<string> TasksFor(string id) => id == "t11-telemetry-tasks" ? TelemetryTasks : [];
+    public static IReadOnlyList<string> TasksFor(string id) => id == "t11-telemetry" ? TelemetryTasks : [];
 
     public static IReadOnlyList<string> ServicesFor(string id) => id switch
     {
@@ -62,7 +62,11 @@ public static class PostInstallCatalog
 
     public static bool HasPostInstall(string id) => ScriptOptions.Contains(id, StringComparer.Ordinal);
 
-    public static bool Selected(BuildRecipe recipe) => recipe.SelectedOptions.Any(HasPostInstall);
+    public static bool Selected(BuildRecipe recipe) => recipe.SelectedOptions.Any(HasPostInstall) || FirstBootComponents(recipe).Count > 0;
+
+    /// <summary>Services and scheduled tasks ticked on the "Remove components" step; they are disabled at first boot.</summary>
+    public static IReadOnlyList<ComponentItem> FirstBootComponents(BuildRecipe recipe) =>
+        ComponentCatalog.Selected(recipe.Components ?? []).Where(item => item.Kind is ComponentKind.Service or ComponentKind.Task).ToArray();
 
     public static string ToolboxLauncher()
     {
@@ -144,7 +148,7 @@ public static class PostInstallCatalog
             text.AppendLine("# --- " + id);
             switch (id)
             {
-                case "t11-telemetry-tasks":
+                case "t11-telemetry":
                     foreach (var task in TelemetryTasks) text.AppendLine("Disable-TaskSafely " + Quote(task));
                     break;
                 case "gs-services-trim":
@@ -162,6 +166,13 @@ public static class PostInstallCatalog
                     text.AppendLine(ToolboxShortcut);
                     break;
             }
+        }
+        foreach (var item in FirstBootComponents(recipe))
+        {
+            text.AppendLine();
+            text.AppendLine("# --- component " + item.Id);
+            foreach (var target in item.Targets)
+                text.AppendLine((item.Kind == ComponentKind.Service ? "Disable-ServiceSafely " : "Disable-TaskSafely ") + Quote(target));
         }
         text.AppendLine();
         text.AppendLine("Log 'Post-install finished'");

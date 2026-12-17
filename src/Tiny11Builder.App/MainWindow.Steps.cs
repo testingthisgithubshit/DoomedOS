@@ -81,7 +81,15 @@ public sealed partial class MainWindow
         if (security) title.Children.Add(new FontIcon { Glyph = "\uE7BA", FontSize = 14, Foreground = Resource<Brush>("SystemFillColorCautionBrush") });
         var titleText = new TextBlock { Text = choice.Title, TextWrapping = TextWrapping.Wrap, Style = Resource<Style>("BodyStrongTextBlockStyle") };
         title.Children.Add(titleText);
-        text.Children.Add(title);
+        // Every option shows its approximate disk saving, or "registry only, ~0 MB".
+        var titleRow = new Grid { ColumnSpacing = 8 };
+        titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var size = SizeBadge(ComponentCatalog.OptionSizeLabel(choice.Option));
+        Grid.SetColumn(size, 1);
+        titleRow.Children.Add(title);
+        titleRow.Children.Add(size);
+        text.Children.Add(titleRow);
         text.Children.Add(new TextBlock { Text = choice.Description, TextWrapping = TextWrapping.Wrap, Style = Resource<Style>("BodyTextBlockStyle"),
             Foreground = Resource<Brush>("TextFillColorSecondaryBrush") });
         // The technical line ("category · id · kind") becomes a small Caption tag under the description.

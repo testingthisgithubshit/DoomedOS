@@ -35,7 +35,7 @@
     "onedrive-files",
     "ads",
     "privacy",
-    "copilot",
+    "recall-feature",
     "widgets",
     "search",
     "onedrive",
@@ -46,7 +46,7 @@
     "reserved-storage",
     "remove-desktop-netfx",
     "remove-ime-files",
-    "remove-speech-files",
+    "language-extras",
     "remove-print-drivers",
     "remove-extra-media"
   ],

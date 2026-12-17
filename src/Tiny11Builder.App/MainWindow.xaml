@@ -27,9 +27,10 @@
                             <ListViewItem Tag="2"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="3" FontFamily="Consolas"/><TextBlock Text="Choose changes" local:Translation.Properties="Text=Text.ChooseChanges"/></StackPanel></ListViewItem>
                             <ListViewItem Tag="3"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="4" FontFamily="Consolas"/><TextBlock Text="Ghost Spectre features" local:Translation.Properties="Text=Step.GhostSpectre"/></StackPanel></ListViewItem>
                             <ListViewItem Tag="4"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="5" FontFamily="Consolas"/><TextBlock Text="Tiny11 Core features" local:Translation.Properties="Text=Step.Tiny11Core"/></StackPanel></ListViewItem>
-                            <ListViewItem Tag="5"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="6" FontFamily="Consolas"/><TextBlock Text="Build settings" local:Translation.Properties="Text=Text.BuildSettings"/></StackPanel></ListViewItem>
-                            <ListViewItem Tag="6"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="7" FontFamily="Consolas"/><TextBlock Text="Review" local:Translation.Properties="Text=Text.Review"/></StackPanel></ListViewItem>
-                            <ListViewItem Tag="7"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="8" FontFamily="Consolas"/><TextBlock Text="Create image" local:Translation.Properties="Text=Text.CreateImage"/></StackPanel></ListViewItem>
+                            <ListViewItem Tag="5"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="6" FontFamily="Consolas"/><TextBlock Text="Remove components" local:Translation.Properties="Text=Step.RemoveComponents"/></StackPanel></ListViewItem>
+                            <ListViewItem Tag="6"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="7" FontFamily="Consolas"/><TextBlock Text="Build settings" local:Translation.Properties="Text=Text.BuildSettings"/></StackPanel></ListViewItem>
+                            <ListViewItem Tag="7"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="8" FontFamily="Consolas"/><TextBlock Text="Review" local:Translation.Properties="Text=Text.Review"/></StackPanel></ListViewItem>
+                            <ListViewItem Tag="8"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="9" FontFamily="Consolas"/><TextBlock Text="Create image" local:Translation.Properties="Text=Text.CreateImage"/></StackPanel></ListViewItem>
                         </ListView>
                     </StackPanel>
                     <StackPanel Grid.Row="2" Spacing="4">
@@ -359,6 +360,27 @@
                             <TextBlock Text="Core-style extras: optional payloads, direct payload removals, telemetry and services. Items that would break the locks are shown but cannot be enabled." Style="{StaticResource PageSubtitle}" TextWrapping="Wrap" local:Translation.Properties="Text=Step.Tiny11CoreDescription"/>
                             <StackPanel x:Name="CoreGroups" Spacing="10"/>
                         </StackPanel>
+                        <StackPanel x:Name="ComponentsPanel" Visibility="Collapsed" Spacing="18">
+                            <TextBlock Text="Remove components" Style="{StaticResource PageHeading}" local:Translation.Properties="Text=Step.RemoveComponents"/>
+                            <TextBlock Text="Extra apps, capabilities, optional features, services and scheduled tasks that are not on the earlier steps. Sizes are rounded estimates (~) of the installed size. Services and tasks are disabled at first boot, not deleted. Locked items stay." Style="{StaticResource PageSubtitle}" TextWrapping="Wrap" local:Translation.Properties="Text=Step.RemoveComponentsDescription"/>
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="220"/></Grid.ColumnDefinitions>
+                                <TextBox x:Name="ComponentSearch" PlaceholderText="Search components" TextChanged="OnComponentSearchChanged"
+                                         AutomationProperties.Name="Search components" local:Translation.Properties="PlaceholderText=Text.SearchComponents;AutomationProperties.Name=Text.SearchComponents"/>
+                                <ComboBox x:Name="ComponentKindFilter" Grid.Column="1" SelectedIndex="0" SelectionChanged="OnComponentKindChanged" HorizontalAlignment="Stretch"
+                                          AutomationProperties.Name="Component type" local:Translation.Properties="AutomationProperties.Name=Text.ComponentType">
+                                    <ComboBoxItem Content="All" Tag="" local:Translation.Properties="Content=Text.All"/>
+                                    <ComboBoxItem Content="Apps" Tag="App" local:Translation.Properties="Content=Kind.App"/>
+                                    <ComboBoxItem Content="Capabilities" Tag="Capability" local:Translation.Properties="Content=Kind.Capability"/>
+                                    <ComboBoxItem Content="Features" Tag="Feature" local:Translation.Properties="Content=Kind.Feature"/>
+                                    <ComboBoxItem Content="Services" Tag="Service" local:Translation.Properties="Content=Kind.Service"/>
+                                    <ComboBoxItem Content="Scheduled tasks" Tag="Task" local:Translation.Properties="Content=Kind.Task"/>
+                                    <ComboBoxItem Content="Locked" Tag="Locked" local:Translation.Properties="Content=Components.Locked"/>
+                                </ComboBox>
+                            </Grid>
+                            <TextBlock x:Name="ComponentTotal" Style="{StaticResource Hint}" TextWrapping="Wrap"/>
+                            <StackPanel x:Name="ComponentGroups" Spacing="10"/>
+                        </StackPanel>
                         <StackPanel x:Name="SettingsPanel" Visibility="Collapsed" Spacing="20">
                             <TextBlock Text="Build settings" Style="{StaticResource PageHeading}" local:Translation.Properties="Text=Text.BuildSettings"/>
                             <TextBlock Text="Choose where to build and how to compress your image."
@@ -435,7 +457,7 @@
                                         <TextBlock Text="Remove redundant image data" FontSize="18" FontWeight="SemiBold" local:Translation.Properties="Text=Text.RemoveRedundantImageData"/>
                                         <TextBlock Text="Remove downloaded update caches, archived servicing logs, temporary files and crash reports. Pending servicing data, drivers and installers are kept." Style="{StaticResource Secondary}" local:Translation.Properties="Text=Text.RemoveDownloadedUpdateCachesArchivedServicingLogsTemporaryFiles"/>
                                     </StackPanel>
-                                    <ToggleSwitch x:Name="RedundantDataCheck" Grid.Column="2" OffContent="Keep" OnContent="Remove" AutomationProperties.Name="Remove redundant image data" local:Translation.Properties="OffContent=Common.Keep;OnContent=Common.Remove;AutomationProperties.Name=Text.RemoveRedundantImageData"/>
+                                    <ToggleSwitch x:Name="RedundantDataCheck" Grid.Column="2" IsOn="True" OffContent="Keep" OnContent="Remove" AutomationProperties.Name="Remove redundant image data" local:Translation.Properties="OffContent=Common.Keep;OnContent=Common.Remove;AutomationProperties.Name=Text.RemoveRedundantImageData"/>
                                 </Grid>
                             </Border>
                             <Border Style="{StaticResource Card}">

@@ -19,12 +19,12 @@ public static class OptionPresentation
     private static readonly HashSet<string> Additions = new(StringComparer.Ordinal) { "gs-toolbox", "gs-setup-menu", "sec-defender-signatures" };
 
     /// <summary>Tweaks that switch to an alternative behaviour instead of turning something off.</summary>
-    private static readonly HashSet<string> Alternatives = new(StringComparer.Ordinal) { "gs-context-menu", "gs-taskbar" };
+    private static readonly HashSet<string> Alternatives = new(StringComparer.Ordinal) { "gs-context-menu", "gs-taskbar", "cleanup" };
 
     /// <summary>Core-style payload and policy options that belong on the Tiny11 Core features step.</summary>
     private static readonly HashSet<string> CoreExtras = new(StringComparer.Ordinal)
     {
-        "language-extras", "legacy-capabilities", "remove-desktop-netfx", "remove-ime-files", "remove-speech-files",
+        "language-extras", "legacy-capabilities", "remove-desktop-netfx", "remove-ime-files",
         "remove-print-drivers", "remove-extra-media", "hardware-bypass", "reserved-storage", "device-encryption"
     };
 
@@ -33,10 +33,9 @@ public static class OptionPresentation
     {
         ["xbox"] = "Xbox apps and gaming overlays",
         ["edge-files"] = "Edge browser files (WebView2 kept)",
-        ["cleanup"] = "superseded component versions (component cleanup)",
+        ["cleanup"] = "component store cleanup with ResetBase (smaller ISO)",
         ["hardware-bypass"] = "setup hardware requirement checks (TPM, Secure Boot, RAM)",
         ["gs-explorer"] = "Explorer extras (show file extensions, open This PC, hide recent items)",
-        ["gs-start-web"] = "Bing results and suggestions in Start",
         ["gs-visual-performance"] = "visual effects (best performance)",
         ["gs-wu-drivers-off"] = "driver updates through Windows Update",
         ["gs-defer-feature-updates"] = "feature updates (defer for 365 days)",
@@ -97,10 +96,9 @@ public static class OptionPresentation
     private static readonly Dictionary<string, string> ChineseNouns = new(StringComparer.Ordinal)
     {
         ["edge-files"] = "Edge 浏览器文件（保留 WebView2）",
-        ["cleanup"] = "已被取代的组件版本（组件清理）",
+        ["cleanup"] = "组件存储清理与 ResetBase（更小的 ISO）",
         ["hardware-bypass"] = "安装硬件要求检查（TPM、安全启动、内存）",
         ["gs-explorer"] = "资源管理器附加项（显示扩展名、打开“此电脑”、隐藏最近项目）",
-        ["gs-start-web"] = "开始菜单中的必应结果和建议",
         ["gs-visual-performance"] = "视觉效果（最佳性能）",
         ["gs-wu-drivers-off"] = "通过 Windows 更新安装的驱动程序",
         ["gs-defer-feature-updates"] = "功能更新（推迟 365 天）",

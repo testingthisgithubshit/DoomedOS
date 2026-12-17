@@ -127,6 +127,7 @@ public sealed partial class MainWindow : Window
         ApplyMode();
         FilterOptions();
         BuildStepLists();
+        BuildComponentList();
         GoStep(0);
         var args = Environment.GetCommandLineArgs();
         var restoreIndex = Array.IndexOf(args, "--restore");
@@ -167,8 +168,8 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private const int ReviewStep = 6, BuildStep = 7;
-    private FrameworkElement[] Panels => [WelcomePanel, SourcePanel, CleanupPanel, GhostPanel, CorePanel, SettingsPanel, ReviewPanel, BuildPanel];
+    private const int ComponentsStep = 5, ReviewStep = 7, BuildStep = 8;
+    private FrameworkElement[] Panels => [WelcomePanel, SourcePanel, CleanupPanel, GhostPanel, CorePanel, ComponentsPanel, SettingsPanel, ReviewPanel, BuildPanel];
     private BuildMode SelectedMode => (BuildMode)ModeChoice.SelectedIndex;
     private bool UsesCore => SelectedMode == BuildMode.Tiny11Core ||
         false; // Core flavour is locked; the Tiny11 Core features step offers only the safe Core-style options.
@@ -269,7 +270,7 @@ public sealed partial class MainWindow : Window
         var retry = step == BuildStep && !completed && stoppedRun is not null;
         var actionLabel = completed ? "Build another" : retry ? (stoppedRun == OperationKind.Resume ? "Resume again" : "Build again") : step switch
         {
-            0 => "Start", 6 => "Continue", 7 => "Build", _ => "Next"
+            0 => "Start", ReviewStep => "Continue", BuildStep => "Build", _ => "Next"
         };
         ActionLabel.Text = UiText.FromEnglish(actionLabel);
         NextButton.HorizontalAlignment = HorizontalAlignment.Right;
@@ -420,6 +421,7 @@ public sealed partial class MainWindow : Window
         Mode = SelectedMode, Flavor = UsesCore ? BuildFlavor.Core : BuildFlavor.Regular,
         CoreAcknowledged = coreAcknowledged, ExpertAcknowledged = ExpertAccepted,
         SelectedOptions = options.Where(o => o.Selected).Select(o => o.Option.Id).ToArray(),
+        Components = SelectedComponentIds,
         ExpertActions = inventory.Count > 0 ? inventory.Where(i => i.Selected).Select(i => i.Action).ToArray() : pendingActions,
         Compression = (Compression)CompressionChoice.SelectedIndex,
         CompactInstallation = CompactCheck.IsOn, EnableNetFx3 = NetFxCheck.IsOn,
@@ -1004,6 +1006,7 @@ public sealed partial class MainWindow : Window
         SetLanguageChoices();
         foreach (var choice in options) choice.RefreshLanguage();
         BuildStepLists();
+        BuildComponentList();
         foreach (var choice in inventory) choice.RefreshLanguage();
         board.RefreshLanguage();
         UpdateModePresentation();
@@ -1232,8 +1235,15 @@ public sealed partial class MainWindow : Window
                 foreach (var option in picked.Where(option => OptionPresentation.GroupOf(option.Option) == group))
                     text.AppendLine("    " + option.Title + "  (" + option.Category + ")");
         }
+        var components = ComponentCatalog.Selected(recipe.Components);
+        if (components.Count > 0)
+        {
+            text.AppendLine("  [" + UiText.GetOrEnglish("Step.RemoveComponents", "Remove components") + "]");
+            foreach (var item in components) text.AppendLine("    " + item.Title + "  (" + item.Kind + ", " + item.SizeLabel + ")");
+        }
         foreach (var action in recipe.ExpertActions) text.AppendLine($"  {action.Mode} {action.Kind}: {action.Identity}");
         text.AppendLine();
+        text.AppendLine(EstimatedSavings(recipe));
         text.AppendLine(UiText.Get("Review.UnselectedKept"));
         if (recipe.Flavor == BuildFlavor.Core) text.AppendLine(UiText.Get("Review.CoreWarning"));
         if (recipe.ExpertActions.Length > 0) text.AppendLine(UiText.Get("Review.ExpertWarning"));
@@ -1258,6 +1268,7 @@ public sealed partial class MainWindow : Window
         ReviewImage.Text = image?.Summary ?? UiText.Get("Image.NoneSelected");
         ReviewMode.Text = (ModeChoice.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "";
         ReviewRemovals.Text = UiText.Format("Review.RemovalCounts", recipe.SelectedOptions.Length, recipe.ExpertActions.Length) + "\n" +
+            EstimatedSavings(recipe) + "\n" +
             UiText.Get(UsesCore ? "Review.CoreEffects" : SelectedMode == BuildMode.Custom ? "Review.CustomEffects" : "Review.RegularEffects");
         ReviewPaths.Text = UiText.Format("Review.Paths", recipe.OutputPath, recipe.WorkspacePath);
         ReviewOptions.Text = UiText.Format("Review.Options", CompressionLabel(recipe.Compression), OnOff(recipe.TurboMode),
@@ -1745,6 +1756,7 @@ public sealed partial class MainWindow : Window
         RecipeSelection.ApplyGroups(options, recipe.SelectedOptions);
         applyingMode = false;
         CompressionChoice.SelectedIndex = (int)recipe.Compression;
+        LoadComponents(recipe.Components);
         CompactCheck.IsOn = recipe.CompactInstallation;
         NetFxCheck.IsOn = recipe.EnableNetFx3;
         LocalAccountCheck.IsOn = recipe.PreferLocalAccount;

@@ -21,7 +21,7 @@ public struct Rect { public int Left, Top, Right, Bottom; }
 $env:DOOMEDOS_UI_TEST = '1'
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 foreach ($scale in '', '150') {
-foreach ($step in 'welcome', 'image', 'choose', 'ghost', 'core', 'settings', 'review', 'build') {
+foreach ($step in 'welcome', 'image', 'choose', 'ghost', 'core', 'components', 'settings', 'review', 'build') {
     $arguments = @('/ui-test-step', $step)
     if ($scale) { $arguments += @('/ui-test-scale', $scale) }
     $suffix = if ($scale) { "-$scale" } else { '' }

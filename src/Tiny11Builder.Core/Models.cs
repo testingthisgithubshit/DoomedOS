@@ -74,14 +74,18 @@ public sealed record BuildRecipe
     public bool CoreAcknowledged { get; init; }
     public bool ExpertAcknowledged { get; init; }
     public ExpertAction[] ExpertActions { get; init; } = [];
-    public string[] SelectedOptions { get; init; } = [];
+    private string[] selectedOptions = [];
+    /// <summary>Ticked option ids. Merged (old) ids are replaced by their current owners, see <see cref="OptionAliases"/>.</summary>
+    public string[] SelectedOptions { get => selectedOptions; init => selectedOptions = OptionAliases.Normalize(value); }
+    /// <summary>Extra components from the "Remove components" step (<see cref="ComponentCatalog"/> ids).</summary>
+    public string[] Components { get; init; } = [];
     public string[] UpdatePackages { get; init; } = [];
     public bool EnableNetFx3 { get; init; }
     public bool CompactInstallation { get; init; } = true;
     public bool PreferLocalAccount { get; init; }
     public bool KeepWorkingFiles { get; init; }
     public bool TurboMode { get; init; }
-    public bool RemoveRedundantData { get; init; }
+    public bool RemoveRedundantData { get; init; } = true;
     public bool OmitNetFx3SetupPayload { get; init; }
     // Read the superseded pre-release flags only to reject those recipes with migration guidance.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -136,6 +140,13 @@ public sealed record BuildRecipe
             if (!CleanupCatalog.Options.Any(o => o.Id == id))
                 throw new InvalidDataException($"Unknown cleanup option: {id}");
         }
+        foreach (var id in Components ?? [])
+        {
+            var component = ComponentCatalog.Find(id) ?? throw new InvalidDataException($"Unknown component: {id}");
+            if (component.Locked) throw new InvalidDataException($"Component '{id}' is locked: {component.LockReason}");
+        }
+        if ((Components ?? []).Distinct(StringComparer.Ordinal).Count() != (Components ?? []).Length)
+            throw new InvalidDataException("Duplicate component.");
         var risky = SelectedOptions.Where(id => CleanupCatalog.Options.First(o => o.Id == id).WeakensSecurity).ToArray();
         if (risky.Length > 0 && (!ExpertAcknowledged || Mode is not (null or BuildMode.Custom)))
             throw new InvalidDataException("Security-weakening options (" + string.Join(", ", risky) +

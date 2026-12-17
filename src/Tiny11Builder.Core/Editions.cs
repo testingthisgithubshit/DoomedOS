@@ -37,8 +37,8 @@ public static class Editions
     // Privacy, telemetry and shell clean-up shared by every edition (all reversible, none weakens security).
     private static readonly string[] SafeBase =
     [
-        "ads", "privacy", "copilot", "widgets", "search", "onedrive", "edge", "oobe", "cleanup",
-        "t11-telemetry", "t11-telemetry-tasks", "gs-consumer-reinstall", "gs-explorer", "gs-start-web",
+        "ads", "privacy", "widgets", "search", "onedrive", "edge", "oobe", "cleanup",
+        "t11-telemetry", "gs-consumer-reinstall", "gs-explorer",
         "gs-error-reporting", "gs-startup-delay", "gs-gamedvr", "sec-defender-signatures"
     ];
 
@@ -53,7 +53,7 @@ public static class Editions
     private static readonly string[] AllInboxApps =
     [
         "xbox", "phone", "media", "utilities", "quickassist", "paint", "camera", "terminal",
-        "gs-store", "gs-inbox-tools", "gs-widgets-app", "gs-crossdevice", "gs-web-media", "t11-gaming-identity", "edge-files"
+        "gs-store", "gs-inbox-tools", "gs-web-media", "t11-gaming-identity", "edge-files"
     ];
 
     private static readonly string[] ShellTuning = ["gs-context-menu", "gs-taskbar", "gs-visual-performance", "gs-services-trim"];

@@ -312,7 +312,8 @@ public sealed partial class BuildEngine
             }
             Stage("Remove apps", "Removing selected provisioned apps by exact identity.");
             var appOptions = CleanupCatalog.Options.Where(o => o.Kind == OptionKind.App && recipe.SelectedOptions.Contains(o.Id)).ToArray();
-            IReadOnlyList<ProvisionedApp> apps = appOptions.Length > 0 ?
+            var componentApps = ComponentCatalog.Selected(recipe.Components ?? [], ComponentKind.App);
+            IReadOnlyList<ProvisionedApp> apps = appOptions.Length > 0 || componentApps.Count > 0 ?
                 DismClient.ParseApps(await dism.RunAsync(token, $"/Image:{mount}", "/Get-ProvisionedAppxPackages").ConfigureAwait(false)) : [];
             foreach (var locked in apps.Where(app => LockedComponents.IsLockedApp(app.PackageName) && appOptions.Any(option => CleanupCatalog.MatchesApp(option, app))))
                 throw LockedComponents.Refuse([$"App removal matched locked package {locked.PackageName}."]);
@@ -330,14 +331,18 @@ public sealed partial class BuildEngine
                 await tracking.TryRunAsync("app:" + app.PackageName, "Remove apps", $"Remove {app.DisplayName} ({app.PackageName})",
                     () => dism.RunAsync(token, $"/Image:{mount}", "/Remove-ProvisionedAppxPackage", $"/PackageName:{app.PackageName}"),
                     error => session.AddWarning($"{app.DisplayName} could not be removed and stays in the image: {error.Message}")).ConfigureAwait(false);
+            await RemoveComponentAppsAsync(session, componentApps, apps, appsToRemove, token).ConfigureAwait(false);
             Stage("Optional features", "Detecting actual features and capabilities; unavailable choices are reported, not guessed.");
             var featureOptions = CleanupCatalog.Options.Where(o => o.Kind == OptionKind.Feature && recipe.SelectedOptions.Contains(o.Id)).ToArray();
-            var capabilityOptions = CleanupCatalog.Options.Where(o => o.Kind == OptionKind.Capability && recipe.SelectedOptions.Contains(o.Id)).ToArray();
-            IReadOnlyDictionary<string, string> features = featureOptions.Length > 0 ?
+            // Any option that owns a capability (including the legacy Media Player feature option) takes part here.
+            var capabilityOptions = CleanupCatalog.Options.Where(o => CapabilityTargets(o).Count > 0 && recipe.SelectedOptions.Contains(o.Id)).ToArray();
+            var componentFeatures = ComponentCatalog.Selected(recipe.Components ?? [], ComponentKind.Feature);
+            var componentCapabilities = ComponentCatalog.Selected(recipe.Components ?? [], ComponentKind.Capability);
+            IReadOnlyDictionary<string, string> features = featureOptions.Length > 0 || componentFeatures.Count > 0 ?
                 prefetchedFeatures is not null && servicingActions.Length == 0 ? prefetchedFeatures :
                     DismClient.ParseFeatures(await dism.RunAsync(token, $"/Image:{mount}", "/Get-Features").ConfigureAwait(false)) :
                 new Dictionary<string, string>();
-            IReadOnlyList<ImageInventoryItem> capabilities = capabilityOptions.Length > 0 ?
+            IReadOnlyList<ImageInventoryItem> capabilities = capabilityOptions.Length > 0 || componentCapabilities.Count > 0 ?
                 ImageInventory.ParseIdentityStates(await dism.RunAsync(token, $"/Image:{mount}", "/Get-Capabilities").ConfigureAwait(false),
                     "Capability Identity", ImageItemKind.Capability) : [];
             session.FeatureStates = features;
@@ -398,12 +403,15 @@ public sealed partial class BuildEngine
             }
             await RemoveCapabilitiesAsync(session, removalCapabilities.Select(c => c.Identity).ToArray(),
                 recipe.TurboMode, "Optional features", token).ConfigureAwait(false);
+            await RemoveComponentFeaturesAsync(session, componentFeatures, features, token).ConfigureAwait(false);
+            await RemoveComponentCapabilitiesAsync(session, componentCapabilities, capabilities, token).ConfigureAwait(false);
             WarnDeferredCapabilities(session);
             // DISM refuses cleanup while operations are pending, and .NET 3.5 leaves some until first boot.
             if (recipe.SelectedOptions.Contains("cleanup") || recipe.Flavor == BuildFlavor.Core)
             {
                 Stage("Component cleanup", recipe.Flavor == BuildFlavor.Core ?
-                    "Cleaning and resetting the component base before Core payload pruning." : "Cleaning superseded components without ResetBase.");
+                    "Cleaning and resetting the component base before Core payload pruning." :
+                    "Removing superseded component versions and resetting the component base (ResetBase) so the image is smaller.");
                 await CleanComponentsAsync(session, token).ConfigureAwait(false);
             }
             if (recipe.EnableNetFx3)
@@ -425,13 +433,14 @@ public sealed partial class BuildEngine
                             (failure.QueuedForFirstSignIn ? "; queued for first sign-in." : "."));
                     return Task.CompletedTask;
                 }).ConfigureAwait(false);
-            if (PostInstallCatalog.Selected(recipe))
+            var firstBootWritten = PostInstallCatalog.Selected(recipe) &&
                 await tracking.TryRunAsync("postinstall:files", "Windows settings", "Write the first-boot script and optional Toolbox",
                     () =>
                     {
                         PostInstallCatalog.Write(mount, recipe, Log);
                         return Task.CompletedTask;
                     }, error => session.AddWarning("The first-boot script could not be written; its options are marked failed: " + error.Message)).ConfigureAwait(false);
+            RecordComponentFirstBoot(session, firstBootWritten);
             File.WriteAllText(Path.Combine(staging, "autounattend.xml"), UnattendBuilder.Create(image, recipe));
             Stage("Advanced payloads", "Applying original-builder and expert payload removals to the offline copy only.");
             if (RemovesComponentPayloads(recipe)) await EnsureNoPendingOperationsAsync(session, token).ConfigureAwait(false);
