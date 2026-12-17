@@ -19,7 +19,7 @@ public sealed class ChoiceClarityTests
             var title = OptionPresentation.ActionTitle(option);
             var expected = option.Kind is OptionKind.App or OptionKind.Feature or OptionKind.Capability or OptionKind.File ? "Remove " :
                 option.Id is "gs-toolbox" or "gs-setup-menu" or "sec-defender-signatures" ? "Add " :
-                option.Id is "gs-context-menu" or "gs-taskbar" ? "Use " : "Turn off ";
+                option.Id is "gs-context-menu" or "gs-taskbar" or "cleanup" ? "Use " : "Turn off ";
             Assert.StartsWith(expected, title);
             Assert.Equal(expected.Trim(), OptionPresentation.EnglishVerb(OptionPresentation.ActionOf(option)));
             Assert.DoesNotContain("(warning)", title);
@@ -121,7 +121,7 @@ public sealed class ChoiceClarityTests
         XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
         var rail = Assert.Single(document.Descendants(ns + "ListView"), e => e.Attribute(x + "Name")?.Value == "StepRail");
         var labels = rail.Elements(ns + "ListViewItem").Select(item => item.Descendants(ns + "TextBlock").Last().Attribute("Text")!.Value).ToArray();
-        Assert.Equal(["Welcome", "Windows image", "Choose changes", "Ghost Spectre features", "Tiny11 Core features", "Build settings", "Review", "Create image"], labels);
+        Assert.Equal(["Welcome", "Windows image", "Choose changes", "Ghost Spectre features", "Tiny11 Core features", "Remove components", "Build settings", "Review", "Create image"], labels);
         var names = document.Descendants().Select(e => e.Attribute(x + "Name")?.Value).Where(n => n is not null).ToHashSet();
         foreach (var name in new[] { "ComponentsGroups", "GhostPanel", "GhostGroups", "CorePanel", "CoreGroups" }) Assert.Contains(name, names);
         Assert.DoesNotContain("CustomCoreCheck", names);

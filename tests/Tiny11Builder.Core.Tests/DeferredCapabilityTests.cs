@@ -35,7 +35,7 @@ public sealed class DeferredCapabilityTests
         var progress = new List<BuildProgress>();
         var result = await fixture.Engine.BuildAsync(fixture.Recipe with
         {
-            TurboMode = turbo, SelectedOptions = ["language-extras", "legacy-capabilities", "cleanup", "edge-files"]
+            TurboMode = turbo, SelectedOptions = ["language-extras", "legacy-capabilities", "t11-media-features", "cleanup", "edge-files"]
         }, new ImmediateProgress<BuildProgress>(progress.Add), CancellationToken.None);
         Assert.True(File.Exists(result.IsoPath));
         Assert.Contains(result.Warnings, warning => warning.Contains("first boot") && warning.Contains("7"));
@@ -62,7 +62,7 @@ public sealed class DeferredCapabilityTests
         var error = await Assert.ThrowsAsync<BuildFailureException>(() => fixture.Engine.BuildAsync(fixture.Recipe with
         {
             TurboMode = true, Flavor = BuildFlavor.Core, CoreAcknowledged = true,
-            SelectedOptions = ["language-extras", "legacy-capabilities"]
+            SelectedOptions = ["language-extras", "legacy-capabilities", "t11-media-features"]
         }, null, CancellationToken.None));
         Assert.Contains("pending", error.Message, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("did not prove removal", error.Message);
@@ -78,7 +78,7 @@ public sealed class DeferredCapabilityTests
         using var fixture = Fixture();
         var error = await Assert.ThrowsAsync<BuildFailureException>(() => fixture.Engine.BuildAsync(fixture.Recipe with
         {
-            TurboMode = true, SelectedOptions = ["language-extras", "legacy-capabilities"],
+            TurboMode = true, SelectedOptions = ["language-extras", "legacy-capabilities", "t11-media-features"],
             ExpertAcknowledged = true,
             ExpertActions = [new(ImageItemKind.ComponentPayload, "amd64_critical-component", ExpertActionMode.Remove)]
         }, null, CancellationToken.None));
@@ -108,7 +108,7 @@ public sealed class DeferredCapabilityTests
         using var fixture = Fixture();
         var recipe = fixture.Recipe with
         {
-            TurboMode = true, SelectedOptions = ["language-extras", "legacy-capabilities"]
+            TurboMode = true, SelectedOptions = ["language-extras", "legacy-capabilities", "t11-media-features"]
         };
         var failure = await JobScenarios.InterruptAtCommitAsync(fixture, recipe);
         var checkpoint = CheckpointStore.Read(failure.WorkDirectory);
@@ -136,7 +136,7 @@ public sealed class DeferredCapabilityTests
         var engine = new BuildEngine(runner, new FakeMediaFactory(), fixture.Registry, fixture.Operations, new FakeHost());
         var result = await engine.BuildAsync(fixture.Recipe with
         {
-            TurboMode = true, SelectedOptions = ["language-extras", "legacy-capabilities"]
+            TurboMode = true, SelectedOptions = ["language-extras", "legacy-capabilities", "t11-media-features"]
         }, null, CancellationToken.None);
         Assert.DoesNotContain(fixture.Runner.Calls, call => call.Contains("/Remove-Capability"));
         Assert.Contains(result.Warnings, warning => warning.Contains("7 capability"));

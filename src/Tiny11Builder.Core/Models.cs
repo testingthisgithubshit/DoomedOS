@@ -85,7 +85,7 @@ public sealed record BuildRecipe
     public bool PreferLocalAccount { get; init; }
     public bool KeepWorkingFiles { get; init; }
     public bool TurboMode { get; init; }
-    public bool RemoveRedundantData { get; init; } = true;
+    public bool RemoveRedundantData { get; init; }
     public bool OmitNetFx3SetupPayload { get; init; }
     // Read the superseded pre-release flags only to reject those recipes with migration guidance.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

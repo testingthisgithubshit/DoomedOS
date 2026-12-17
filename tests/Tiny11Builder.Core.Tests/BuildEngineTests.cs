@@ -28,7 +28,6 @@ public sealed class BuildEngineTests
             c.Contains("/WimFile:" + Path.Combine(fixture.Source, @"sources\install.wim")));
         Assert.Contains(fixture.Runner.Calls, c => c.Contains("/Export-Image") && c.Contains("/SourceIndex:1") &&
             c.Any(a => a.EndsWith(compression == Compression.Recovery ? "install.esd" : "install.wim")));
-        Assert.DoesNotContain(fixture.Runner.Calls, c => c.Contains("/ResetBase"));
         Assert.DoesNotContain(fixture.Runner.Calls, c => c.Any(a => a.StartsWith("/Image:") &&
             a[7..].Equals(fixture.Source, StringComparison.OrdinalIgnoreCase)));
         Assert.False(Directory.Exists(Path.Combine(result.WorkDirectory, "media")));
@@ -54,7 +53,7 @@ public sealed class BuildEngineTests
         var messages = new List<BuildProgress>();
         await fixture.Engine.BuildAsync(fixture.Recipe with { SelectedOptions = ["recall-feature"] },
             new ImmediateProgress<BuildProgress>(messages.Add), CancellationToken.None);
-        Assert.Contains(messages, m => m.Message == "Recall optional feature" && m.State == BuildOperationState.Skipped &&
+        Assert.Contains(messages, m => m.Message == "Recall (feature and policy)" && m.State == BuildOperationState.Skipped &&
             m.Detail == "Not present in this image");
         Assert.DoesNotContain(fixture.Runner.Calls, c => c.Contains("/FeatureName:Recall"));
     }

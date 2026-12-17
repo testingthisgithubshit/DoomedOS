@@ -106,7 +106,7 @@ public sealed class PendingOperationsTests
         var netFx3 = fixture.Events.FindIndex(e => e.Contains("/FeatureName:NetFx3"));
         var commit = fixture.Events.FindIndex(e => e.Contains("/Unmount-Image") && e.Contains("/Commit"));
         Assert.True(features >= 0 && features < cleanup && cleanup < netFx3 && netFx3 < commit);
-        Assert.DoesNotContain(fixture.Events, e => e.Contains("/ResetBase") || e.Contains("RevertPendingActions"));
+        Assert.DoesNotContain(fixture.Events, e => e.Contains("RevertPendingActions"));
         Assert.All(JobScenarios.StageStates(result.WorkDirectory).Values, state => Assert.Equal("Completed", state));
         var order = StageOrder(result.WorkDirectory);
         Assert.True(Array.IndexOf(order, "Optional features") < Array.IndexOf(order, "Component cleanup") &&

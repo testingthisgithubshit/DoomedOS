@@ -16,7 +16,15 @@ public static class OptionAliases
         ["copilot"] = ["copilot-app", "recall-feature"],
     };
 
-    public static string[] Normalize(IEnumerable<string>? ids) => (ids ?? [])
-        .SelectMany(id => Map.TryGetValue(id, out var replacement) ? replacement : [id])
-        .Distinct(StringComparer.Ordinal).ToArray();
+    /// <summary>Replaces merged ids. Ordinary ids pass through unchanged (duplicates are still rejected by validation).</summary>
+    public static string[] Normalize(IEnumerable<string>? ids)
+    {
+        var source = (ids ?? []).ToArray();
+        if (!source.Any(Map.ContainsKey)) return source;
+        var result = new List<string>();
+        foreach (var id in source)
+            if (Map.TryGetValue(id, out var replacement)) result.AddRange(replacement.Where(r => !result.Contains(r) && !source.Contains(r)));
+            else result.Add(id);
+        return result.ToArray();
+    }
 }

@@ -71,7 +71,7 @@ public sealed class CatalogDuplicateTests
             Assert.All(owners, id => Assert.Contains(CleanupCatalog.Options, o => o.Id == id));
         }
         var recipe = new BuildRecipe { SelectedOptions = ["gs-start-web", "t11-telemetry-tasks", "copilot", "search"] };
-        Assert.Equal(["search", "t11-telemetry", "copilot-app", "recall-feature"], recipe.SelectedOptions);
+        Assert.Equal(["t11-telemetry", "copilot-app", "recall-feature", "search"], recipe.SelectedOptions);
     }
 
     [Fact]

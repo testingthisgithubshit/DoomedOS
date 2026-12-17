@@ -24,7 +24,7 @@ public sealed class ChoiceStepFixTests
     {
         string[] ordinary = ["gs-toolbox", "gs-setup-menu", "gs-store", "xbox", "edge-files", "t11-hyperv", "sec-defender-signatures", "hardware-bypass"];
         Assert.True(ChoiceSteps.CanContinue(ordinary, accepted: false));
-        foreach (var warning in new[] { "gs-uac-never", "gs-memory-integrity-off", "gs-mrt-off", "gs-biometrics-off", "remove-speech-files" })
+        foreach (var warning in new[] { "gs-uac-never", "gs-memory-integrity-off", "gs-mrt-off", "gs-biometrics-off", "remove-ime-files" })
         {
             Assert.False(ChoiceSteps.CanContinue([.. ordinary, warning], accepted: false));
             Assert.True(ChoiceSteps.CanContinue([.. ordinary, warning], accepted: true));

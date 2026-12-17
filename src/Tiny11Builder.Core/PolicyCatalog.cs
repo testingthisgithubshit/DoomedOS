@@ -58,7 +58,6 @@ public static class PolicyCatalog
                 Machine(@"Policies\Microsoft\Windows\Windows Search", "EnableDynamicContentInWSB", 0);
                 User(@"Software\Microsoft\Windows\CurrentVersion\Search", "BingSearchEnabled", 0);
                 User(@"Software\Microsoft\Windows\CurrentVersion\Search", "CortanaConsent", 0);
-                User(@"Software\Microsoft\Windows\CurrentVersion\SearchSettings", "IsDynamicSearchBoxEnabled", 0);
                 User(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_IrisRecommendations", 0);
                 break;
             case "onedrive":
