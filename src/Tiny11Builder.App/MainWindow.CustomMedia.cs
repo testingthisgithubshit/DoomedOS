@@ -8,7 +8,7 @@ public sealed partial class MainWindow
 {
     private long? recipeIsoSizeLimit;
     private bool ExpertAccepted => ExpertConsent.IsChecked == true || NativePayloadConsent.IsChecked == true;
-    private bool RequiresExpertAcknowledgement => options.Any(option => option.Selected && option.Option.CustomOnly) ||
+    private bool RequiresExpertAcknowledgement => options.Any(option => option.Selected && ChoiceSteps.NeedsRiskAcceptance(option.Option)) ||
         (inventory.Count > 0 ? inventory.Any(item => item.Selected) : pendingActions.Length > 0);
 
     private static string CustomMediaSummary(BuildRecipe recipe) =>

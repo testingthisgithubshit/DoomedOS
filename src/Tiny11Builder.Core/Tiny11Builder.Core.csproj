@@ -2,4 +2,9 @@
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="PostInstall\Toolbox.ps1" LogicalName="Tiny11Builder.Core.PostInstall.Toolbox.ps1" />
+    <EmbeddedResource Include="PostInstall\Toolbox.cmd" LogicalName="Tiny11Builder.Core.PostInstall.Toolbox.cmd" />
+    <EmbeddedResource Include="Setup\SetupMenu.cmd" LogicalName="Tiny11Builder.Core.Setup.SetupMenu.cmd" />
+  </ItemGroup>
 </Project>

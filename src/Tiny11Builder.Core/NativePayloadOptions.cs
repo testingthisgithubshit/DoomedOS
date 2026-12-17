@@ -8,7 +8,6 @@ internal static class NativePayloadOptions
         ["remove-desktop-netfx"] = [@"Windows\Microsoft.NET", @"Windows\assembly", @"Program Files\Reference Assemblies",
             @"Program Files (x86)\Reference Assemblies"],
         ["remove-ime-files"] = [@"Windows\IME", @"Windows\System32\IME", @"Windows\System32\InputMethod"],
-        ["remove-speech-files"] = [@"Windows\Speech", @"Windows\Speech_OneCore", @"Windows\OCR"],
         ["remove-print-drivers"] = [],
         ["remove-extra-media"] = [@"Windows\Web", @"Windows\Media", @"Windows\Help", @"Windows\Cursors"]
     };

@@ -43,6 +43,13 @@ public sealed partial class BuildEngine
         public List<RemovalVerification> Capabilities { get; } = [];
         public ResumeCheckpoint? Checkpoint { get; set; }
         public List<string> Warnings { get; } = [];
+        // Per-option progress: what the pipeline saw, turned into one status row per ticked option before Commit.
+        public IReadOnlyList<ProvisionedApp> ProvisionedApps { get; set; } = [];
+        public IReadOnlyDictionary<string, string> FeatureStates { get; set; } = new Dictionary<string, string>();
+        public Dictionary<string, bool> FilePresence { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public bool EdgeRetained { get; set; }
+        public bool OptionRowsRecorded { get; set; }
+        public IReadOnlyList<RegistryWriteFailure> RegistryFailures { get; set; } = [];
         public TimeSpan TotalActive => PriorActive + Elapsed.Elapsed;
 
         public void Log(string text) => Tracking.Output(text);
@@ -161,6 +168,7 @@ public sealed partial class BuildEngine
     private async Task<BuildResult> RunTailAsync(BuildSession s, CancellationToken token)
     {
         if (s.SetupPending) await ApplySetupImageAsync(s, token).ConfigureAwait(false);
+        else RecordSetupMenuOutcome(s, applied: false);
         if (s.CompressPending) await CompressImageAsync(s, token).ConfigureAwait(false);
         await CreateIsoAsync(s, token).ConfigureAwait(false);
         return await VerifyAndPublishAsync(s, token).ConfigureAwait(false);
@@ -170,6 +178,7 @@ public sealed partial class BuildEngine
     {
         s.Stage("Setup image", s.Recipe.ShrinkBootImage ? "Rebuilding a smaller boot.wim from the stock Windows Setup image." : SetupInstaller.RequiresLegacy(s.Recipe) ?
             "Enabling the legacy Windows installer required by component-store removals." :
+            SetupMenu.Selected(s.Recipe) && !s.Recipe.SelectedOptions.Contains("hardware-bypass") ? "Adding the Setup boot menu to the Windows Setup boot image." :
             "Applying hardware-requirement settings to the Windows Setup boot image.", token);
         var bootWim = Path.Combine(s.Staging, @"sources\boot.wim");
         // Edit a private copy. The staged original is replaced atomically only after the copy committed and validated,
@@ -198,6 +207,9 @@ public sealed partial class BuildEngine
             registry.ApplySetupBypass(s.Mount, s.Log);
         if (SetupInstaller.RequiresLegacy(s.Recipe))
             SetupInstaller.ApplyLegacy(s.Mount, s.Log);
+        if (SetupMenu.Selected(s.Recipe))
+            SetupMenu.Write(s.Mount, SetupInstaller.RequiresLegacy(s.Recipe), s.Log);
+            RecordSetupMenuOutcome(s, applied: true);
         await s.Dism.RunAsync(token, "/Unmount-Image", $"/MountDir:{s.Mount}", "/Commit").ConfigureAwait(false);
         s.Mounted = false;
         Digest.RequireCompleteWim(privateBoot, "The edited Windows Setup image");
@@ -338,6 +350,43 @@ public sealed partial class BuildEngine
             ["-m", "-o", "-u2", "-udfver102", boot, s.Staging, s.TemporaryIso], s.Log, token, finishOnCancellation: false).ConfigureAwait(false);
         if (isoResult.ExitCode != 0 || !File.Exists(s.TemporaryIso) || new FileInfo(s.TemporaryIso).Length < 34816)
             throw new IOException($"oscdimg did not produce an ISO (exit {isoResult.ExitCode}). {isoResult.Output}");
+        ReportSizes(s);
+    }
+
+    /// <summary>
+    /// Logs where the ISO's bytes are (final install image, boot.wim, largest staged files) and warns when the output
+    /// is not smaller than the source ISO, so an oversized result can be traced from the build log alone.
+    /// </summary>
+    private static void ReportSizes(BuildSession s)
+    {
+        try
+        {
+            static string Mb(long bytes) => (bytes / 1048576.0).ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " MB";
+            var files = new DirectoryInfo(s.Staging).EnumerateFiles("*", SearchOption.AllDirectories).ToArray();
+            var staged = files.Sum(f => f.Length);
+            var iso = new FileInfo(s.TemporaryIso).Length;
+            var install = files.Where(f => f.Name.StartsWith("install.", StringComparison.OrdinalIgnoreCase) &&
+                                           f.DirectoryName?.EndsWith("sources", StringComparison.OrdinalIgnoreCase) == true).ToArray();
+            s.Log($"Size report: ISO {Mb(iso)}; staged media {Mb(staged)} in {files.Length} files; " +
+                  string.Join("; ", install.Select(f => $"{f.Name} {Mb(f.Length)}")) +
+                  (File.Exists(Path.Combine(s.Staging, @"sources\boot.wim")) ? $"; boot.wim {Mb(new FileInfo(Path.Combine(s.Staging, @"sources\boot.wim")).Length)}" : "") + ".");
+            s.Log("Largest staged files: " + string.Join(", ", files.OrderByDescending(f => f.Length).Take(6)
+                .Select(f => $"{Path.GetRelativePath(s.Staging, f.FullName)} {Mb(f.Length)}")) + ".");
+            if (install.Length > 1)
+                s.Warn("More than one installation image is in the output media (" + string.Join(", ", install.Select(f => f.Name)) + "); the ISO is larger than it needs to be.");
+            if (File.Exists(s.Recipe.SourcePath) && Path.GetExtension(s.Recipe.SourcePath).Equals(".iso", StringComparison.OrdinalIgnoreCase))
+            {
+                var source = new FileInfo(s.Recipe.SourcePath).Length;
+                s.Log($"Source ISO {Mb(source)} -> output ISO {Mb(iso)} ({(iso - source) / 1048576.0:+#,0;-#,0;0} MB).");
+                if (iso >= source)
+                    s.Warn($"The output ISO ({Mb(iso)}) is not smaller than the source ISO ({Mb(source)}). Check the size report in the log: " +
+                           "Fast or Maximum WIM compression, skipped component cleanup (pending operations) and few removals all keep it large.");
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            s.Log("Size report unavailable: " + error.Message);
+        }
     }
 
     private static async Task<BuildResult> VerifyAndPublishAsync(BuildSession s, CancellationToken token)
@@ -444,6 +493,7 @@ public sealed partial class BuildEngine
                 OptionalFeatures = s.Features, Capabilities = s.Capabilities,
                 Updates = s.Updates, UpdatePackageStates = s.UpdatePackageStates,
                 Resumed = s.ResumedFrom is not null, ResumedFrom = s.ResumedFrom,
+                OptionsBySection = OptionSummary(s),
                 Output = recipe.OutputPath, Sha256 = sha, BootValidated = false, OperationLog = "operations.json",
                 TimingLog = "timings.json", OutputBytes = isoBytes, Warnings = s.Warnings.ToArray(),
                 Notes = new[] { "Consult build.log for every applied, missing or failed operation.",

@@ -3,10 +3,13 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows10.0.26100.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
-    <AssemblyName>Tiny11Builder</AssemblyName>
-    <Version>0.2.0</Version>
+    <!-- Names come from ProductName in Branding.props: lib\<ProductName>.App.exe behind the top-level <ProductName>.exe launcher. -->
+    <AssemblyName>$(ProductName).App</AssemblyName>
+    <AssemblyTitle>$(ProductName)</AssemblyTitle>
+    <Version>0.4.0</Version>
     <RootNamespace>Tiny11Builder.App</RootNamespace>
-    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- app.manifest is a template; BrandManifest writes the branded copy (assemblyIdentity = ProductName). -->
+    <ApplicationManifest>$(BaseIntermediateOutputPath)app.branded.manifest</ApplicationManifest>
     <Platforms>x64;ARM64</Platforms>
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$(Platform)' == 'ARM64'">win-arm64</RuntimeIdentifier>
@@ -17,7 +20,20 @@
     <EnableMsixTooling>true</EnableMsixTooling>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <SelfContained>true</SelfContained>
+    <!-- Custom Main in Program.cs: arguments run the headless builder, none start the GUI. -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <!-- Release layout (scripts/package.ps1): <ProductName>.exe (tiny native launcher, src/Launcher) is the only
+         top-level file; this app and every runtime / Windows App SDK file is published as a normal self-contained
+         folder into lib\. No single-file bundle, so nothing is extracted to %TEMP% at start-up.
+         ReadyToRun precompiles the app and framework so start-up does not wait on the JIT; tiered PGO stays on.
+         Trimming stays off: WinUI/CsWinRT projections and System.Text.Json reflection (recipes, checkpoints) are not
+         trim-safe, and a broken trimmed build would fail only at run time. -->
+    <PublishSingleFile>false</PublishSingleFile>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <TieredPGO>true</TieredPGO>
     <PublishTrimmed>false</PublishTrimmed>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <SatelliteResourceLanguages>en;zh-Hans</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.5.1" />
@@ -29,4 +45,9 @@
     <EmbeddedResource Include="Languages\en.json" LogicalName="Tiny11Builder.App.Languages.en.json" />
     <None Update="Languages\*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <Target Name="BrandManifest" BeforeTargets="PrepareForBuild;_CheckForInvalidConfigurationAndPlatform">
+    <MakeDir Directories="$(BaseIntermediateOutputPath)" />
+    <WriteLinesToFile File="$(ApplicationManifest)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                      Lines="$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\app.manifest').Replace('@@PRODUCT@@', '$(ProductName)'))" />
+  </Target>
 </Project>

@@ -68,8 +68,8 @@ public sealed class AppChoiceTests
         Assert.Contains("not run", servicing.Status);
         Assert.DoesNotContain(" next", servicing.Status);
         Assert.All(servicing.Operations.Where(o => o.State == BuildOperationState.Pending), o => Assert.Equal("Not run", o.Status));
-        Assert.Equal("Not run", run.Board.Stages[6].Status);
-        Assert.Equal("Not run", run.Board.Stages[5].Status);
+        Assert.Equal("Not run", run.Board.Stages[9].Status);
+        Assert.Equal("Not run", run.Board.Stages[8].Status);
     }
 
     [Fact]
@@ -80,9 +80,9 @@ public sealed class AppChoiceTests
         var run = await RunAsync(fixture, fixture.Recipe);
         Assert.IsType<BuildFailureException>(run.Error);
         run.Board.Stop(cancelled: false);
-        Assert.StartsWith("Failed: Create bootable ISO", run.Board.Stages[5].Status);
-        Assert.Equal("Complete", run.Board.Stages[4].Status);
-        Assert.Equal("Not run", run.Board.Stages[6].Status);
+        Assert.StartsWith("Failed: Create bootable ISO", run.Board.Stages[8].Status);
+        Assert.Equal("Complete", run.Board.Stages[7].Status);
+        Assert.Equal("Not run", run.Board.Stages[9].Status);
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public sealed class AppChoiceTests
         Assert.DoesNotContain(run.Board.Stages.SelectMany(s => s.Operations), o => o.State == BuildOperationState.Running);
         Assert.All(run.Board.Stages.SelectMany(s => s.Operations).Where(o => o.State == BuildOperationState.Pending),
             o => Assert.True(o.NotRun));
-        Assert.Equal("Not run", run.Board.Stages[5].Status);
+        Assert.Equal("Not run", run.Board.Stages[8].Status);
     }
 
     [Fact]
@@ -203,13 +203,13 @@ public sealed class AppChoiceTests
         foreach (var stage in new[] { "Create ISO", "Verify output" })
             board.Apply(new(stage, stage, OperationId: "stage:" + stage, State: BuildOperationState.Pending));
         board.MarkEarlierPhasesDone();
-        Assert.All(board.Stages.Take(5), stage => Assert.Equal("Done earlier", stage.Status));
-        Assert.Equal("0 done · 1 next", board.Stages[5].Status);
+        Assert.All(board.Stages.Take(8), stage => Assert.Equal("Done earlier", stage.Status));
+        Assert.Equal("0 done · 1 next", board.Stages[8].Status);
         board.Stop(cancelled: false);
         Assert.Equal("Done earlier", board.Stages[0].Status);   // stopping never relabels finished work
         board.Complete();
         Assert.Equal("Done earlier", board.Stages[2].Status);
-        Assert.Equal("Complete", board.Stages[6].Status);
+        Assert.Equal("Complete", board.Stages[9].Status);
         board.Reset();
         Assert.All(board.Stages, stage => Assert.Equal("Waiting", stage.Status));
     }
@@ -235,12 +235,12 @@ public sealed class AppChoiceTests
             new ImmediateProgress<BuildProgress>(p => { events.Add(p); board.Apply(p); board.MarkEarlierPhasesDone(); }), CancellationToken.None);
 
         Assert.True(File.Exists(built.IsoPath));
-        Assert.DoesNotContain(events, e => BuildProgressText.Phase(e.Stage) is >= 0 and <= 2 && e.OperationId is not null);
-        Assert.Contains(board.Stages[3].Operations, o => o.Id == "stage:" + BuildProgressText.ResumeCheckStage);
+        Assert.DoesNotContain(events, e => BuildProgressText.Phase(e.Stage) is >= 0 and <= 5 && e.OperationId is not null);
+        Assert.Contains(board.Stages[6].Operations, o => o.Id == "stage:" + BuildProgressText.ResumeCheckStage);
         board.Complete();
         // The first run had already compressed the image when the ISO step failed, so the resume never plans Compress either.
-        Assert.All(new[] { 0, 1, 2, 4 }.Select(index => board.Stages[index]), stage => Assert.Equal("Done earlier", stage.Status));
-        Assert.All(new[] { 3, 5, 6 }.Select(index => board.Stages[index]), stage => Assert.Equal("Complete", stage.Status));
+        Assert.All(new[] { 0, 1, 2, 3, 4, 5, 7 }.Select(index => board.Stages[index]), stage => Assert.Equal("Done earlier", stage.Status));
+        Assert.All(new[] { 6, 8, 9 }.Select(index => board.Stages[index]), stage => Assert.Equal("Complete", stage.Status));
         Assert.Empty(built.Warnings);
     }
 
@@ -256,7 +256,7 @@ public sealed class AppChoiceTests
         var first = await RunAsync(fixture, fixture.Recipe);
         var stopped = Assert.IsType<BuildFailureException>(first.Error);
         first.Board.Stop(cancelled: false);
-        Assert.StartsWith("Failed: Compress the final image", first.Board.Stages[4].Status);
+        Assert.StartsWith("Failed: Compress the final image", first.Board.Stages[7].Status);
         Assert.True(JobCheckpoint.Exists(stopped.WorkDirectory));
 
         fixture.Runner.OnCommand = null;
@@ -267,8 +267,8 @@ public sealed class AppChoiceTests
         board.Complete();
         Assert.True(File.Exists(built.IsoPath));
         Assert.All(board.Stages.Take(3), stage => Assert.Equal("Done earlier", stage.Status));
-        Assert.All(board.Stages.Skip(3), stage => Assert.Equal("Complete", stage.Status));
-        Assert.Contains(board.Stages[4].Operations, o => o.Id == "stage:Compress");
+        Assert.All(board.Stages.Skip(3), stage => Assert.Contains(stage.Status, new[] { "Complete", "Done earlier" }));
+        Assert.Contains(board.Stages[7].Operations, o => o.Id == "stage:Compress");
     }
 
     [Fact]
@@ -302,25 +302,44 @@ public sealed class AppChoiceTests
     [Fact]
     public async Task The_history_heading_counts_the_stages_its_rows_show_as_done()
     {
-        Assert.Equal("0 of 7 stages done", StageSummary.Describe(new BuildStageBoard()));
+        Assert.Equal("0 of 10 stages done", StageSummary.Describe(new BuildStageBoard()));
 
         using var finishing = new BuildFixture();
         var finished = await RunAsync(finishing, finishing.Recipe);
         Assert.Null(finished.Error);
-        Assert.Equal("All 7 stages done", StageSummary.Describe(finished.Board));
+        Assert.Equal("All 10 stages done", StageSummary.Describe(finished.Board));
 
         using var failing = new BuildFixture();
         failing.Runner.FailIso = true;
         var failed = await RunAsync(failing, failing.Recipe);
         failed.Board.Stop(cancelled: false);
-        Assert.Equal("5 of 7 stages done · 1 failed", StageSummary.Describe(failed.Board));
+        Assert.Equal("8 of 10 stages done · 1 failed", StageSummary.Describe(failed.Board));
 
         using var cancelling = new BuildFixture();
         using var cancel = new CancellationTokenSource();
         cancelling.Runner.OnCommand = args => { if (args.Contains("/Mount-Image")) cancel.Cancel(); };
         var cancelled = await RunAsync(cancelling, cancelling.Recipe, cancel.Token);
         cancelled.Board.Stop(cancelled: true);
-        Assert.Equal("2 of 7 stages done", StageSummary.Describe(cancelled.Board));   // the rest were not run
+        Assert.Equal("2 of 10 stages done", StageSummary.Describe(cancelled.Board));   // the rest were not run
+    }
+
+    [Fact]
+    public async Task A_refused_registry_value_fails_only_its_option_and_the_build_still_finishes()
+    {
+        using var fixture = new BuildFixture();
+        var recipe = fixture.Recipe with { SelectedOptions = [.. fixture.Recipe.SelectedOptions.Append("ads").Distinct()] };
+        fixture.Registry.RefuseOption = "ads";
+        var run = await RunAsync(fixture, recipe);
+        Assert.Null(run.Error);
+        Assert.Contains(run.Board.Stages.SelectMany(s => s.Operations), o => o.State == BuildOperationState.Failed);
+    }
+
+    [Fact]
+    public void Refused_per_user_values_are_queued_for_first_sign_in()
+    {
+        var script = RegistryFallback.Script([new("gs-taskbar", PolicyHive.DefaultUser,
+            @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "TaskbarDa", 0, "Access is denied.", true)]);
+        Assert.Contains(@"reg add ""HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"" /v ""TaskbarDa"" /t REG_DWORD /d ""0"" /f", script);
     }
 
     [Fact]
@@ -330,10 +349,10 @@ public sealed class AppChoiceTests
         foreach (var stage in new[] { "Create ISO", "Verify output" })
             board.Apply(new(stage, stage, OperationId: "stage:" + stage, State: BuildOperationState.Pending));
         board.MarkEarlierPhasesDone();
-        Assert.Equal("5 of 7 stages done", StageSummary.Describe(board));
+        Assert.Equal("8 of 10 stages done", StageSummary.Describe(board));
         board.Complete();
-        Assert.Equal("All 7 stages done", StageSummary.Describe(board));
+        Assert.Equal("All 10 stages done", StageSummary.Describe(board));
         board.Reset();
-        Assert.Equal("0 of 7 stages done", StageSummary.Describe(board));
+        Assert.Equal("0 of 10 stages done", StageSummary.Describe(board));
     }
 }

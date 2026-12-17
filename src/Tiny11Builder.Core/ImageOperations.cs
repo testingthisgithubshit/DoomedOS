@@ -119,6 +119,13 @@ public sealed class ImageOperations : IImageOperations
         }
     }
 
+    /// <summary>What "edge-files" deletes: the Edge browser only. WebView2 and EdgeUpdate are locked.</summary>
+    public static IReadOnlyList<string> EdgeBrowserPaths { get; } =
+    [
+        @"Program Files\Microsoft\Edge", @"Program Files\Microsoft\EdgeCore",
+        @"Program Files (x86)\Microsoft\Edge", @"Program Files (x86)\Microsoft\EdgeCore"
+    ];
+
     public void RemoveOriginalFiles(string mount, string architecture, IReadOnlyList<string> options, Action<string> log, bool turboMode = false)
     {
         RequireOwnedMount(mount);
@@ -130,14 +137,14 @@ public sealed class ImageOperations : IImageOperations
             foreach (var path in new[] { @"Windows\System32\OneDriveSetup.exe", @"Windows\SysWOW64\OneDriveSetup.exe" })
                 Remove(mount, path, log, turboMode: turboMode);
         if (!options.Contains("edge-files")) return;
-        foreach (var basePath in new[] { "Program Files", "Program Files (x86)" })
-            foreach (var name in new[] { "Edge", "EdgeCore", "EdgeUpdate", "EdgeWebView" })
-                Remove(mount, Path.Combine(basePath, "Microsoft", name), log, turboMode: turboMode);
-        Remove(mount, @"Windows\System32\Microsoft-Edge-Webview", log, turboMode: turboMode);
-        var store = Path.Combine(mount, @"Windows\WinSxS");
-        foreach (var path in Directory.EnumerateDirectories(store).Where(p =>
-                     Path.GetFileName(p).Contains("microsoft-edge-webview", StringComparison.OrdinalIgnoreCase)).ToArray())
-            Remove(mount, Path.GetRelativePath(mount, path), log, turboMode: turboMode);
+        // WebView2 (EdgeWebView, System32\Microsoft-Edge-Webview, its WinSxS payload) and EdgeUpdate, which services
+        // WebView2, are locked in this fork. Only the Edge browser itself is removed.
+        foreach (var relative in EdgeBrowserPaths)
+        {
+            if (LockedComponents.IsLockedPath(relative)) throw new InvalidOperationException("Refusing to remove locked path " + relative);
+            Remove(mount, relative, log, turboMode: turboMode);
+        }
+        log("Kept WebView2 runtime and EdgeUpdate (locked components).");
         EdgeRegistration.RemoveAfterFiles(mount, log);
     }
 

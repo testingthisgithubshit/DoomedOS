@@ -29,7 +29,7 @@ internal static class RecipeSelection
 
 internal static class StepNavigation
 {
-    public const int StepCount = 6;
+    public const int StepCount = 9;
 
     public static bool CanSelect(int target, int current, int reached, bool imageReady, bool expertReady,
         bool busy = false, bool completed = false, bool modalOpen = false)
@@ -38,13 +38,13 @@ internal static class StepNavigation
         if (target <= current) return true;
         if (target > Math.Max(reached, current + 1)) return false;
         if (target >= 2 && !imageReady) return false;
-        return target < 3 || expertReady;
+        return target < 5 || expertReady;
     }
 
     public static string Hint(int current, bool imageReady, bool expertReady) => current switch
     {
         1 when !imageReady => UiText.Get("Navigation.InspectFirst"),
-        2 when !expertReady => UiText.Get("Navigation.AcceptExpertRisk"),
+        >= 2 and <= 4 when !expertReady => UiText.Get("Navigation.AcceptExpertRisk"),
         _ => ""
     };
 }
@@ -64,7 +64,7 @@ internal static class InventoryTextExport
     public static string Create(IReadOnlyList<ImageInventoryItem> inventory)
     {
         var text = new StringBuilder();
-        text.AppendLine("# Tiny11 Builder — complete image component inventory");
+        text.AppendLine("# " + Tiny11Builder.Core.Branding.Name + " — complete image component inventory");
         text.AppendLine($"# Components: {inventory.Count}");
         text.AppendLine("# All loaded components are included, regardless of search, type filters or removal selections.");
         text.AppendLine("# This is an inventory, not a removal plan. Identifiers and kinds are unchanged.");

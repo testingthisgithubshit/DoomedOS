@@ -9,14 +9,40 @@ permissions:
   contents: read
 
 jobs:
+  lint:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: PowerShell syntax check
+        shell: pwsh
+        run: |
+          $failed = $false
+          foreach ($file in Get-ChildItem -Recurse -Include *.ps1 -File) {
+            $tokens = $null; $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors) | Out-Null
+            foreach ($e in $errors) { Write-Host "::error file=$($file.FullName),line=$($e.Extent.StartLineNumber)::$($e.Message)"; $failed = $true }
+          }
+          if ($failed) { exit 1 }
+      - name: PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force -SkipPublisherCheck
+          $results = Invoke-ScriptAnalyzer -Path . -Recurse -Settings .\PSScriptAnalyzerSettings.psd1
+          $results | Format-Table -AutoSize RuleName, Severity, ScriptName, Line, Message | Out-String -Width 250 | Write-Host
+          $errors = @($results | Where-Object Severity -eq 'Error')
+          if ($errors.Count -gt 0) { throw "PSScriptAnalyzer found $($errors.Count) error(s)." }
+      - name: Recipe JSON is well-formed
+        shell: pwsh
+        run: Get-ChildItem recipes -Recurse -Filter *.json | ForEach-Object { Get-Content $_.FullName -Raw | ConvertFrom-Json | Out-Null; "ok $($_.Name)" }
+
   test:
-    runs-on: windows-2025
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - name: Run tests
+      - name: Run tests (includes locked-component guard, feature catalog and CLI tests)
         run: dotnet test .\tests\Tiny11Builder.Core.Tests\Tiny11Builder.Core.Tests.csproj -c Release --logger "trx;LogFileName=tests.trx"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -26,8 +52,8 @@ jobs:
           if-no-files-found: warn
 
   package:
-    needs: test
-    runs-on: windows-2025
+    needs: [lint, test]
+    runs-on: windows-latest
     strategy:
       fail-fast: false
       matrix:
@@ -37,12 +63,90 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - name: Build verified release archive
+      - name: Build release folder and zip
+        shell: pwsh
         run: .\scripts\package.ps1 -Architecture ${{ matrix.architecture }}
+      - name: Check zip layout (only the launcher and folders at the root)
+        shell: pwsh
+        run: |
+          [xml]$branding = Get-Content Branding.props -Raw
+          $product = $branding.Project.PropertyGroup.ProductName
+          $zip = Get-ChildItem artifacts\release -Filter "$product-*-win-${{ matrix.architecture }}.zip" | Select-Object -First 1
+          if (!$zip) { throw 'release zip not found' }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [IO.Compression.ZipFile]::OpenRead($zip.FullName)
+          try {
+            $roots = @($archive.Entries | ForEach-Object { ($_.FullName -replace '\\', '/').Split('/')[0] } | Sort-Object -Unique)
+            $rootFiles = @($archive.Entries | Where-Object { $_.FullName -notmatch '[\\/]' })
+          } finally { $archive.Dispose() }
+          Write-Host ("Zip root: " + ($roots -join ', '))
+          $expected = (@("$product.exe", 'extras', 'lib') | Sort-Object) -join ','
+          if (($roots -join ',') -ne $expected) { throw "unexpected zip root: $($roots -join ', ') (expected $expected)" }
+          if ($rootFiles.Count -ne 1 -or $rootFiles[0].Name -ne "$product.exe") { throw 'the launcher must be the only file at the zip root' }
+          $dest = Join-Path $env:RUNNER_TEMP 'release'
+          Expand-Archive $zip.FullName -DestinationPath $dest
+          if (!(Test-Path "$dest\lib\$product.App.exe") -or !(Test-Path "$dest\lib\hostfxr.dll")) { throw 'lib folder is incomplete' }
+          "PRODUCT=$product" | Out-File $env:GITHUB_ENV -Append
+          "RELEASE_DIR=$dest" | Out-File $env:GITHUB_ENV -Append
+      - name: Smoke test through the launcher (CLI, editions, profiles, locks)
+        if: matrix.architecture == 'x64'
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:RELEASE_DIR "$env:PRODUCT.exe"
+          function Invoke-Exe([string[]]$Arguments) {
+            $out = New-TemporaryFile; $err = New-TemporaryFile
+            $p = Start-Process -FilePath $exe -ArgumentList $Arguments -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
+            Get-Content $out, $err | Write-Host
+            return $p.ExitCode
+          }
+          if ((Invoke-Exe @('--list-features')) -ne 0) { throw '--list-features failed' }
+          if ((Invoke-Exe @('--list-editions')) -ne 0) { throw '--list-editions failed' }
+          foreach ($edition in 'barebones', 'compact', 'superlite') {
+            if ((Invoke-Exe @('--validate', '--edition', $edition)) -ne 0) { throw "edition $edition failed validation" }
+          }
+          foreach ($profile in 'barebones-defender', 'tiny11-safe', 'ghost-style-safe') {
+            if ((Invoke-Exe @('--validate', '--profile', $profile)) -ne 0) { throw "profile $profile failed validation" }
+          }
+          '{"SchemaVersion":1,"Mode":"Custom","Flavor":"Core","CoreAcknowledged":true}' | Set-Content core.json
+          if ((Invoke-Exe @('--validate', 'core.json')) -ne 2) { throw 'Core recipe was not refused' }
+          if ((Invoke-Exe @('--validate', '--edition', 'superlite', '--enable', 'remove-wow64', '--accept-risk')) -ne 2) { throw 'Locked option was not refused' }
+          if ((Invoke-Exe @('--no-such-option')) -ne 1) { throw 'usage exit code was not forwarded' }
+      - name: Launch time (cold and warm, time to main window) and screenshot
+        if: matrix.architecture == 'x64'
+        shell: pwsh
+        run: |
+          "| Build | Cold | Warm (median) |" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          "| --- | --- | --- |" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          New-Item -ItemType Directory artifacts\perf -Force | Out-Null
+          .\scripts\measure-launch.ps1 -Exe (Join-Path $env:RELEASE_DIR "$env:PRODUCT.exe") -WindowProcess "$env:PRODUCT.App" -WarmRuns 5 -Label "$env:PRODUCT folder + launcher (ReadyToRun)" -Screenshot "$PWD\artifacts\perf\main-window.png" | Tee-Object artifacts\perf\launch.txt
+      - name: Screenshot the choice steps (Compact edition)
+        if: matrix.architecture == 'x64'
+        shell: pwsh
+        run: .\scripts\capture-steps.ps1 -Exe (Join-Path $env:RELEASE_DIR "$env:PRODUCT.exe") -WindowProcess "$env:PRODUCT.App" -OutputDirectory "$PWD\artifacts\perf"
+      - name: Baseline launch time (previous single-file build, de42bb8)
+        if: matrix.architecture == 'x64'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          git fetch --depth=1 origin de42bb866a10d9f7c860d93ae771ffc661ac9536
+          git worktree add $env:RUNNER_TEMP\baseline FETCH_HEAD
+          Push-Location $env:RUNNER_TEMP\baseline
+          .\scripts\package.ps1 -Architecture x64 | Out-Host
+          Pop-Location
+          $zip = Get-ChildItem $env:RUNNER_TEMP\baseline\artifacts\release -Filter *.zip | Select-Object -First 1
+          Expand-Archive $zip.FullName -DestinationPath $env:RUNNER_TEMP\baseline-release
+          $old = Get-ChildItem $env:RUNNER_TEMP\baseline-release -Recurse -Filter Tiny11Builder.exe | Select-Object -First 1
+          .\scripts\measure-launch.ps1 -Exe $old.FullName -WindowProcess $old.BaseName -TimeoutSeconds 90 -WarmRuns 5 -Label 'previous single-file exe' -ExtractCache (Join-Path $env:TEMP '.net\Tiny11Builder') | Tee-Object -Append artifacts\perf\launch.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Tiny11Builder-win-${{ matrix.architecture }}
+          name: DoomedOS-win-${{ matrix.architecture }}
           path: |
             artifacts\release\*.zip
             artifacts\release\*.sha256
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.architecture == 'x64'
+        with:
+          name: DoomedOS-launch-perf
+          path: artifacts\perf\
+          if-no-files-found: warn

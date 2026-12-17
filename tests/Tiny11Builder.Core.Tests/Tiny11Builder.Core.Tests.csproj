@@ -14,10 +14,18 @@
     <!-- WinUI-free app logic, compiled as-is so the tests run the shipped code. -->
     <Compile Include="..\..\src\Tiny11Builder.App\Choices.cs" Link="AppLogic\Choices.cs"/>
     <Compile Include="..\..\src\Tiny11Builder.App\OperationFlow.cs" Link="AppLogic\OperationFlow.cs"/>
-    <Compile Include="..\..\src\Tiny11Builder.App\ProjectSupport.cs" Link="AppLogic\ProjectSupport.cs"/>
     <None Include="..\..\src\Tiny11Builder.App\MainWindow.xaml" Link="Deployment\MainWindow.xaml" CopyToOutputDirectory="PreserveNewest"/>
     <None Include="..\..\src\Tiny11Builder.App\app.manifest" Link="Deployment\app.manifest" CopyToOutputDirectory="PreserveNewest"/>
+    <None Include="..\..\src\Tiny11Builder.App\Tiny11Builder.App.csproj" Link="Deployment\Tiny11Builder.App.csproj" CopyToOutputDirectory="PreserveNewest"/>
+    <None Include="..\..\src\Tiny11Builder.App\MainWindow.Steps.cs" Link="Deployment\MainWindow.Steps.cs" CopyToOutputDirectory="PreserveNewest"/>
+    <None Include="..\..\src\Tiny11Builder.App\App.xaml" Link="Deployment\App.xaml" CopyToOutputDirectory="PreserveNewest"/>
+    <None Include="..\..\src\Launcher\launcher.c" Link="Deployment\launcher.c" CopyToOutputDirectory="PreserveNewest"/>
+    <None Include="..\..\src\Launcher\launcher.manifest" Link="Deployment\launcher.manifest" CopyToOutputDirectory="PreserveNewest"/>
+    <None Include="..\..\scripts\package.ps1" Link="Deployment\package.ps1" CopyToOutputDirectory="PreserveNewest"/>
+    <None Include="..\..\docs\components.md" Link="Docs\components.md" CopyToOutputDirectory="PreserveNewest"/>
+    <None Include="..\..\docs\components.csv" Link="Docs\components.csv" CopyToOutputDirectory="PreserveNewest"/>
     <None Include="..\..\recipes\*.json" Link="Recipes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+    <None Include="..\..\recipes\profiles\*.json" Link="Recipes\profiles\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\..\src\Tiny11Builder.App\Localization.cs" Link="AppLogic\Localization.cs"/>

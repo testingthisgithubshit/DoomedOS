@@ -312,8 +312,12 @@ public sealed partial class BuildEngine
             }
             Stage("Remove apps", "Removing selected provisioned apps by exact identity.");
             var appOptions = CleanupCatalog.Options.Where(o => o.Kind == OptionKind.App && recipe.SelectedOptions.Contains(o.Id)).ToArray();
-            IReadOnlyList<ProvisionedApp> apps = appOptions.Length > 0 ?
+            var componentApps = ComponentCatalog.Selected(recipe.Components ?? [], ComponentKind.App);
+            IReadOnlyList<ProvisionedApp> apps = appOptions.Length > 0 || componentApps.Count > 0 ?
                 DismClient.ParseApps(await dism.RunAsync(token, $"/Image:{mount}", "/Get-ProvisionedAppxPackages").ConfigureAwait(false)) : [];
+            foreach (var locked in apps.Where(app => LockedComponents.IsLockedApp(app.PackageName) && appOptions.Any(option => CleanupCatalog.MatchesApp(option, app))))
+                throw LockedComponents.Refuse([$"App removal matched locked package {locked.PackageName}."]);
+            session.ProvisionedApps = apps;
             var appsToRemove = apps.Where(app => appOptions.Any(option => CleanupCatalog.MatchesApp(option, app)))
                 .DistinctBy(app => app.PackageName).ToArray();
             foreach (var app in appsToRemove) tracking.Plan("app:" + app.PackageName, "Remove apps", $"Remove {app.DisplayName} ({app.PackageName})");
@@ -322,27 +326,34 @@ public sealed partial class BuildEngine
                 var matching = apps.Where(a => CleanupCatalog.MatchesApp(option, a)).ToArray();
                 if (matching.Length == 0) tracking.Skip("missing-app:" + option.Id, "Remove apps", option.Title, "Not present in this image");
             }
+            // One app that refuses removal is reported on its row; the rest of the build still runs.
             foreach (var app in appsToRemove)
-                await tracking.RunAsync("app:" + app.PackageName, "Remove apps", $"Remove {app.DisplayName} ({app.PackageName})",
-                    () => dism.RunAsync(token, $"/Image:{mount}", "/Remove-ProvisionedAppxPackage", $"/PackageName:{app.PackageName}")).ConfigureAwait(false);
+                await tracking.TryRunAsync("app:" + app.PackageName, "Remove apps", $"Remove {app.DisplayName} ({app.PackageName})",
+                    () => dism.RunAsync(token, $"/Image:{mount}", "/Remove-ProvisionedAppxPackage", $"/PackageName:{app.PackageName}"),
+                    error => session.AddWarning($"{app.DisplayName} could not be removed and stays in the image: {error.Message}")).ConfigureAwait(false);
+            await RemoveComponentAppsAsync(session, componentApps, apps, appsToRemove, token).ConfigureAwait(false);
             Stage("Optional features", "Detecting actual features and capabilities; unavailable choices are reported, not guessed.");
             var featureOptions = CleanupCatalog.Options.Where(o => o.Kind == OptionKind.Feature && recipe.SelectedOptions.Contains(o.Id)).ToArray();
-            var capabilityOptions = CleanupCatalog.Options.Where(o => o.Kind == OptionKind.Capability && recipe.SelectedOptions.Contains(o.Id)).ToArray();
-            IReadOnlyDictionary<string, string> features = featureOptions.Length > 0 ?
+            // Any option that owns a capability (including the legacy Media Player feature option) takes part here.
+            var capabilityOptions = CleanupCatalog.Options.Where(o => CapabilityTargets(o).Count > 0 && recipe.SelectedOptions.Contains(o.Id)).ToArray();
+            var componentFeatures = ComponentCatalog.Selected(recipe.Components ?? [], ComponentKind.Feature);
+            var componentCapabilities = ComponentCatalog.Selected(recipe.Components ?? [], ComponentKind.Capability);
+            IReadOnlyDictionary<string, string> features = featureOptions.Length > 0 || componentFeatures.Count > 0 ?
                 prefetchedFeatures is not null && servicingActions.Length == 0 ? prefetchedFeatures :
                     DismClient.ParseFeatures(await dism.RunAsync(token, $"/Image:{mount}", "/Get-Features").ConfigureAwait(false)) :
                 new Dictionary<string, string>();
-            IReadOnlyList<ImageInventoryItem> capabilities = capabilityOptions.Length > 0 ?
+            IReadOnlyList<ImageInventoryItem> capabilities = capabilityOptions.Length > 0 || componentCapabilities.Count > 0 ?
                 ImageInventory.ParseIdentityStates(await dism.RunAsync(token, $"/Image:{mount}", "/Get-Capabilities").ConfigureAwait(false),
                     "Capability Identity", ImageItemKind.Capability) : [];
+            session.FeatureStates = features;
             var featureNames = featureOptions.SelectMany(o => o.Targets).Where(features.ContainsKey).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             var removalCapabilities = capabilities.Where(c => c.Detail.Equals("Installed", StringComparison.OrdinalIgnoreCase) &&
-                capabilityOptions.Any(o => o.Targets.Any(p => c.Identity.StartsWith(p + ".", StringComparison.OrdinalIgnoreCase) ||
+                capabilityOptions.Any(o => CapabilityTargets(o).Any(p => c.Identity.StartsWith(p + ".", StringComparison.OrdinalIgnoreCase) ||
                                                              c.Identity.StartsWith(p + "~", StringComparison.OrdinalIgnoreCase))))
                 .DistinctBy(c => c.Identity, StringComparer.OrdinalIgnoreCase).ToArray();
             foreach (var pending in capabilities.Where(c =>
                          new RemovalVerification(c.Identity, c.Detail, DismClient.ClassifyCapabilityState(c.Detail)).Deferred &&
-                         capabilityOptions.Any(o => o.Targets.Any(p => c.Identity.StartsWith(p + ".", StringComparison.OrdinalIgnoreCase) ||
+                         capabilityOptions.Any(o => CapabilityTargets(o).Any(p => c.Identity.StartsWith(p + ".", StringComparison.OrdinalIgnoreCase) ||
                                                                     c.Identity.StartsWith(p + "~", StringComparison.OrdinalIgnoreCase)))))
             {
                 var outcome = new RemovalVerification(pending.Identity, pending.Detail, RemovalProof.Pending);
@@ -379,24 +390,28 @@ public sealed partial class BuildEngine
             }
             else
                 foreach (var feature in activeFeatures)
-                    await tracking.RunAsync("feature:" + feature, "Optional features", $"Remove optional feature: {feature}",
-                        () => dism.RunAsync(token, $"/Image:{mount}", "/Disable-Feature", $"/FeatureName:{feature}", "/Remove", "/NoRestart")).ConfigureAwait(false);
+                    await tracking.TryRunAsync("feature:" + feature, "Optional features", $"Remove optional feature: {feature}",
+                        () => dism.RunAsync(token, $"/Image:{mount}", "/Disable-Feature", $"/FeatureName:{feature}", "/Remove", "/NoRestart"),
+                        error => session.AddWarning($"Optional feature {feature} could not be removed: {error.Message}")).ConfigureAwait(false);
             foreach (var option in capabilityOptions)
             {
-                if (!session.Capabilities.Any(c => option.Targets.Any(p => c.Name.StartsWith(p + ".", StringComparison.OrdinalIgnoreCase) ||
+                if (!session.Capabilities.Any(c => CapabilityTargets(option).Any(p => c.Name.StartsWith(p + ".", StringComparison.OrdinalIgnoreCase) ||
                                                                          c.Name.StartsWith(p + "~", StringComparison.OrdinalIgnoreCase))) &&
-                    !removalCapabilities.Any(c => option.Targets.Any(p => c.Identity.StartsWith(p + ".", StringComparison.OrdinalIgnoreCase) ||
+                    !removalCapabilities.Any(c => CapabilityTargets(option).Any(p => c.Identity.StartsWith(p + ".", StringComparison.OrdinalIgnoreCase) ||
                                                                          c.Identity.StartsWith(p + "~", StringComparison.OrdinalIgnoreCase))))
                     tracking.Skip("missing-capability:" + option.Id, "Optional features", option.Title, "No matching installed capability");
             }
             await RemoveCapabilitiesAsync(session, removalCapabilities.Select(c => c.Identity).ToArray(),
                 recipe.TurboMode, "Optional features", token).ConfigureAwait(false);
+            await RemoveComponentFeaturesAsync(session, componentFeatures, features, token).ConfigureAwait(false);
+            await RemoveComponentCapabilitiesAsync(session, componentCapabilities, capabilities, token).ConfigureAwait(false);
             WarnDeferredCapabilities(session);
             // DISM refuses cleanup while operations are pending, and .NET 3.5 leaves some until first boot.
             if (recipe.SelectedOptions.Contains("cleanup") || recipe.Flavor == BuildFlavor.Core)
             {
                 Stage("Component cleanup", recipe.Flavor == BuildFlavor.Core ?
-                    "Cleaning and resetting the component base before Core payload pruning." : "Cleaning superseded components without ResetBase.");
+                    "Cleaning and resetting the component base before Core payload pruning." :
+                    "Removing superseded component versions and resetting the component base (ResetBase) so the image is smaller.");
                 await CleanComponentsAsync(session, token).ConfigureAwait(false);
             }
             if (recipe.EnableNetFx3)
@@ -411,13 +426,28 @@ public sealed partial class BuildEngine
             await tracking.RunAsync("registry:settings", "Windows settings", "Apply and verify offline Windows settings",
                 () =>
                 {
-                    registry.Apply(mount, recipe, Log);
+                    // A value Windows refuses (for example a protected per-user key) fails only its option, never the build.
+                    session.RegistryFailures = registry.ApplyTolerant(mount, recipe, Log);
+                    foreach (var failure in session.RegistryFailures)
+                        session.AddWarning($"Option '{failure.OptionId}': {failure.Key}\\{failure.Name} was refused ({failure.Reason.TrimEnd('.')})" +
+                            (failure.QueuedForFirstSignIn ? "; queued for first sign-in." : "."));
                     return Task.CompletedTask;
                 }).ConfigureAwait(false);
+            var firstBootWritten = PostInstallCatalog.Selected(recipe) &&
+                await tracking.TryRunAsync("postinstall:files", "Windows settings", "Write the first-boot script and optional Toolbox",
+                    () =>
+                    {
+                        PostInstallCatalog.Write(mount, recipe, Log);
+                        return Task.CompletedTask;
+                    }, error => session.AddWarning("The first-boot script could not be written; its options are marked failed: " + error.Message)).ConfigureAwait(false);
+            RecordComponentFirstBoot(session, firstBootWritten);
             File.WriteAllText(Path.Combine(staging, "autounattend.xml"), UnattendBuilder.Create(image, recipe));
             Stage("Advanced payloads", "Applying original-builder and expert payload removals to the offline copy only.");
             if (RemovesComponentPayloads(recipe)) await EnsureNoPendingOperationsAsync(session, token).ConfigureAwait(false);
-            imageOperations.RemoveOriginalFiles(mount, image.Architecture, OriginalFileOptions(session), Log, recipe.TurboMode);
+            var fileOptions = OriginalFileOptions(session);
+            session.EdgeRetained = recipe.SelectedOptions.Contains("edge-files") && !fileOptions.Contains("edge-files");
+            RecordFilePresence(session, mount, fileOptions);
+            imageOperations.RemoveOriginalFiles(mount, image.Architecture, fileOptions, Log, recipe.TurboMode);
             if (recipe.Flavor == BuildFlavor.Core)
             {
                 Stage("Core pruning", "Trimming Core component payloads and recovery files.");
@@ -431,6 +461,7 @@ public sealed partial class BuildEngine
                 foreach (var item in session.Cleanup.Where(item => item.State == BuildOperationState.Skipped))
                     tracking.Skip("cleanup:" + item.Path, "Redundant data", $"Clean {item.Path}", item.Detail);
             }
+            RecordOptionOutcomes(session);
             Stage("Commit", "Committing the modified working image.");
             await dism.RunAsync(token, "/Unmount-Image", $"/MountDir:{mount}", "/Commit", "/CheckIntegrity").ConfigureAwait(false);
             session.Mounted = false;
@@ -567,3 +598,4 @@ public sealed partial class BuildEngine
         if (File.Exists(file)) File.Delete(file);
     }
 }
+

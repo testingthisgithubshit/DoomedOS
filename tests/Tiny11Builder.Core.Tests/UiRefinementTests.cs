@@ -40,15 +40,15 @@ public sealed class UiRefinementTests
         Assert.Equal("Disabled", sidebar.Attribute("HorizontalScrollMode")?.Value);
         Assert.Equal("Stretch", sidebar.Attribute("HorizontalContentAlignment")?.Value);
         var layout = Assert.Single(sidebar.Elements(ns + "Grid"));
-        Assert.Equal("16,24,16,20", layout.Attribute("Padding")?.Value);
+        Assert.Equal("12,16,12,12", layout.Attribute("Padding")?.Value);
         Assert.Equal("{Binding ElementName=SidebarScroller, Path=ViewportHeight}", layout.Attribute("MinHeight")?.Value);
         Assert.Null(layout.Attribute("Height"));
         Assert.Equal(["Auto", "*", "Auto"], layout.Element(ns + "Grid.RowDefinitions")!.Elements(ns + "RowDefinition").Select(row => row.Attribute("Height")?.Value));
-        foreach (var name in new[] { "StepRail", "ImageBadge", "ResumeButton", "RecoverButton", "ThemeChoice", "LanguageChoice", "SupportButton" })
+        foreach (var name in new[] { "StepRail", "ImageBadge", "ResumeButton", "RecoverButton", "ThemeChoice", "LanguageChoice", "AboutButton" })
             Assert.Single(sidebar.Descendants(), element => element.Attribute(x + "Name")?.Value == name);
         var footer = Assert.Single(layout.Elements(ns + "StackPanel"), element => element.Attribute("Grid.Row")?.Value == "2");
         Assert.Contains(footer.Descendants(), element => element.Attribute(x + "Name")?.Value == "LanguageChoice");
-        Assert.Contains(footer.Descendants(), element => element.Attribute(x + "Name")?.Value == "SupportButton");
+        Assert.Contains(footer.Descendants(), element => element.Attribute(x + "Name")?.Value == "AboutButton");
         var page = Assert.Single(document.Descendants(ns + "ScrollViewer"), element => element.Attribute(x + "Name")?.Value == "ContentScroller");
         Assert.DoesNotContain(sidebar, page.Ancestors());
         Assert.DoesNotContain(page, sidebar.Ancestors());
@@ -79,9 +79,13 @@ public sealed class UiRefinementTests
         Assert.True(StepNavigation.CanSelect(1, 4, 4, imageReady: false, expertReady: false));
         Assert.False(StepNavigation.CanSelect(4, 1, 4, imageReady: false, expertReady: true));
         Assert.True(StepNavigation.CanSelect(4, 1, 4, imageReady: true, expertReady: true));
-        Assert.False(StepNavigation.CanSelect(3, 2, 4, imageReady: true, expertReady: false));
+        // Choice steps (2-4) stay reachable without risk acceptance; Build settings (5) onward need it.
+        Assert.True(StepNavigation.CanSelect(3, 2, 4, imageReady: true, expertReady: false));
+        Assert.True(StepNavigation.CanSelect(4, 3, 4, imageReady: true, expertReady: false));
+        Assert.False(StepNavigation.CanSelect(5, 4, 5, imageReady: true, expertReady: false));
+        Assert.True(StepNavigation.CanSelect(5, 4, 5, imageReady: true, expertReady: true));
         Assert.False(StepNavigation.CanSelect(5, 2, 2, imageReady: true, expertReady: true));
-        Assert.Contains("advanced-removal", StepNavigation.Hint(2, imageReady: true, expertReady: false));
+        Assert.Contains("risk-acceptance", StepNavigation.Hint(2, imageReady: true, expertReady: false));
     }
 
     [Theory]

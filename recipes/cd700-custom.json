@@ -7,9 +7,9 @@
   "DismPath": "",
   "OscdimgPath": "",
   "Compression": "Recovery",
-  "Flavor": "Core",
+  "Flavor": "Regular",
   "Mode": "Custom",
-  "CoreAcknowledged": true,
+  "CoreAcknowledged": false,
   "ExpertAcknowledged": true,
   "ExpertActions": [],
   "SelectedOptions": [
@@ -35,7 +35,7 @@
     "onedrive-files",
     "ads",
     "privacy",
-    "copilot",
+    "recall-feature",
     "widgets",
     "search",
     "onedrive",
@@ -44,10 +44,9 @@
     "cleanup",
     "hardware-bypass",
     "reserved-storage",
-    "remove-wow64",
     "remove-desktop-netfx",
     "remove-ime-files",
-    "remove-speech-files",
+    "language-extras",
     "remove-print-drivers",
     "remove-extra-media"
   ],
@@ -59,6 +58,5 @@
   "TurboMode": true,
   "RemoveRedundantData": true,
   "OmitNetFx3SetupPayload": true,
-  "IsoSizeLimitBytes": 700000000,
   "ShrinkBootImage": true
 }

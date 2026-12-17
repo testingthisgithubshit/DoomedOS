@@ -123,7 +123,6 @@ public sealed class CompatibilityTests
 
     [Theory]
     [InlineData(BuildMode.Tiny11, BuildFlavor.Regular)]
-    [InlineData(BuildMode.Tiny11Core, BuildFlavor.Core)]
     public void Fixed_modes_require_their_exact_removals_and_flavor(BuildMode mode, BuildFlavor flavor)
     {
         var recipe = new BuildRecipe
@@ -142,7 +141,7 @@ public sealed class CompatibilityTests
         }).ValidateOptions());
     }
 
-    [Fact]
+    [Fact(Skip = ForkSkips.Core)]
     public void Custom_mode_keeps_arbitrary_choices_and_optional_core_removals()
     {
         new BuildRecipe { Mode = BuildMode.Custom }.ValidateOptions();
@@ -170,7 +169,7 @@ public sealed class CompatibilityTests
         { Mode = BuildMode.Custom, SelectedOptions = CleanupCatalog.ForMode(BuildMode.Tiny11) }));
     }
 
-    [Fact]
+    [Fact(Skip = ForkSkips.Core)]
     public void Custom_mode_recipe_round_trip_preserves_mode_options_and_core()
     {
         using var fixture = new BuildFixture();
@@ -189,7 +188,7 @@ public sealed class CompatibilityTests
         Assert.Equal(recipe.ExpertActions, restored.ExpertActions);
     }
 
-    [Fact]
+    [Fact(Skip = ForkSkips.Core)]
     public void Core_and_expert_actions_require_explicit_acknowledgement()
     {
         Assert.Throws<InvalidDataException>(() => new BuildRecipe { Flavor = BuildFlavor.Core }.ValidateOptions());
