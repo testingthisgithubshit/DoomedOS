@@ -16,6 +16,7 @@ public static class Branding
     public static string ToolboxName => Name + " Toolbox";
     public static string SetupMenuName => Name + " Setup Menu";
     public static string SetupMenuFile => Name + "SetupMenu.cmd";
+    public static string SetupMenuExe => Name + ".SetupMenu.exe";
     public static string IsoPrefix => Name.ToLowerInvariant();
 
     /// <summary>%LOCALAPPDATA%\&lt;Name&gt;: tools, preferences, workspaces.</summary>

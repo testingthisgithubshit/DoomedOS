@@ -24,21 +24,28 @@ param(
     [switch]$Yes
 )
 
-Set-StrictMode -Version 2.0
-$ErrorActionPreference = 'Stop'
+# Keep strict mode off and avoid global ErrorActionPreference='Stop': stripped Windows images can omit optional
+# modules/CIM properties, and a non-critical check must never crash or close the Toolbox window.
+$ErrorActionPreference = 'Continue'
 $LogDirectory = Join-Path $env:ProgramData '@@PRODUCT@@\Toolbox'
 $LogFile = Join-Path $LogDirectory 'toolbox.log'
 
 function Write-Log([string]$Message) {
-    if (-not (Test-Path -LiteralPath $LogDirectory)) { New-Item -ItemType Directory -Path $LogDirectory -Force | Out-Null }
-    $line = (Get-Date -Format s) + ' ' + $Message
-    Add-Content -LiteralPath $LogFile -Value $line
+    try {
+        if (-not (Test-Path -LiteralPath $LogDirectory)) { New-Item -ItemType Directory -Path $LogDirectory -Force -ErrorAction SilentlyContinue | Out-Null }
+        $line = (Get-Date -Format s) + ' ' + $Message
+        Add-Content -LiteralPath $LogFile -Value $line -ErrorAction SilentlyContinue
+    } catch { }
     Write-Host $Message
 }
 
 function Test-Administrator {
-    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-    return (New-Object Security.Principal.WindowsPrincipal $identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    try {
+        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+        return (New-Object Security.Principal.WindowsPrincipal $identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    } catch {
+        return $false
+    }
 }
 
 function Confirm-Risk([string]$What) {
@@ -164,11 +171,21 @@ function Invoke-StoreReinstall {
 }
 
 function Show-DefenderStatus {
-    $status = Get-MpComputerStatus
-    $status | Select-Object AMServiceEnabled, AntivirusEnabled, RealTimeProtectionEnabled, IsTamperProtected,
-        AntivirusSignatureVersion, AntivirusSignatureLastUpdated, AMProductVersion | Format-List | Out-Host
+    if (Get-Command Get-MpComputerStatus -ErrorAction SilentlyContinue) {
+        $status = Get-MpComputerStatus -ErrorAction SilentlyContinue
+        if ($status) {
+            $status | Select-Object AMServiceEnabled, AntivirusEnabled, RealTimeProtectionEnabled, IsTamperProtected,
+                AntivirusSignatureVersion, AntivirusSignatureLastUpdated, AMProductVersion | Format-List | Out-Host
+        } else {
+            Write-Log 'Defender status could not be queried (service may still be starting).'
+        }
+    } else {
+        Write-Log 'Get-MpComputerStatus cmdlet is not available in this session.'
+    }
     $hvci = Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard -ClassName Win32_DeviceGuard -ErrorAction SilentlyContinue
-    if ($hvci) { Write-Host ('Memory Integrity (HVCI) running: ' + ($hvci.SecurityServicesRunning -contains 2)) }
+    if ($hvci -and $hvci.PSObject.Properties['SecurityServicesRunning']) {
+        Write-Host ('Memory Integrity (HVCI) running: ' + ($hvci.SecurityServicesRunning -contains 2))
+    }
 }
 
 function Update-Defender {
@@ -426,6 +443,78 @@ function Sync-TimeZone {
     Write-Log "Clock resync exit code: $LASTEXITCODE"
 }
 
+function Show-MemoryStatus {
+    $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
+    if ($os) {
+        $totalMB = [math]::Round($os.TotalVisibleMemorySize / 1024, 0)
+        $freeMB = [math]::Round($os.FreePhysicalMemory / 1024, 0)
+        $usedMB = $totalMB - $freeMB
+        Write-Host ''
+        Write-Host ('RAM: {0} MB used / {1} MB total ({2:N2} GB used, {3} MB free)' -f $usedMB, $totalMB, ($usedMB / 1024.0), $freeMB) -ForegroundColor Cyan
+    } else {
+        Write-Log 'Could not query Win32_OperatingSystem memory counters.'
+    }
+    if (Get-Command Get-MMAgent -ErrorAction SilentlyContinue) {
+        $mm = Get-MMAgent -ErrorAction SilentlyContinue
+        if ($mm) {
+            Write-Host ('Memory Compression: {0}  |  Page Combining: {1}  |  Application PreLaunch: {2}' -f $mm.MemoryCompression, $mm.PageCombining, $mm.ApplicationPreLaunch)
+        }
+    }
+    $sysmain = Get-Service -Name SysMain -ErrorAction SilentlyContinue
+    if ($sysmain) { Write-Host ('SysMain (Superfetch): {0} (StartType: {1})' -f $sysmain.Status, $sysmain.StartType) }
+    $svchost = Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control' -Name 'SvcHostSplitThresholdInKB' -ErrorAction SilentlyContinue
+    if ($svchost -and $svchost.PSObject.Properties['SvcHostSplitThresholdInKB']) {
+        Write-Host ('SvcHost split threshold: {0} KB ({1:N0} GB)' -f $svchost.SvcHostSplitThresholdInKB, ($svchost.SvcHostSplitThresholdInKB / 1048576.0))
+    }
+    Write-Host ''
+    Write-Host 'Top 15 processes by Working Set (RAM):' -ForegroundColor DarkCyan
+    Get-Process -ErrorAction SilentlyContinue | Sort-Object WorkingSet64 -Descending | Select-Object -First 15 |
+        ForEach-Object { '{0,-30} {1,7} MB  (PID {2})' -f $_.ProcessName, [math]::Round($_.WorkingSet64 / 1MB, 1), $_.Id } |
+        Out-Host
+}
+
+function Set-MemoryCompression([bool]$Enabled) {
+    if (-not (Get-Command Disable-MMAgent -ErrorAction SilentlyContinue)) {
+        Write-Log 'MMAgent cmdlets are not available on this edition.'
+        return
+    }
+    if ($Enabled) {
+        Enable-MMAgent -MemoryCompression -ErrorAction Stop
+        Write-Log 'Memory Compression: on (restart to take full effect).'
+    } else {
+        Disable-MMAgent -MemoryCompression -ErrorAction Stop
+        Write-Log 'Memory Compression: off (restart to take full effect).'
+    }
+}
+
+function Apply-LowRamTweaks {
+    Write-Log 'Applying Low-RAM tweaks (Defender, WebView2 and Windows Update stay untouched).'
+    Set-Dword 'HKLM:\SYSTEM\CurrentControlSet\Control' 'SvcHostSplitThresholdInKB' 67108864
+    Set-Dword 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters' 'EnablePrefetcher' 0
+    Set-Dword 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters' 'EnableSuperfetch' 0
+    Set-Dword 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy' 'LetAppsRunInBackground' 2
+    Set-Dword 'HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications' 'GlobalUserDisabled' 1
+    Set-Dword 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization' 'DODownloadMode' 0
+    Set-Dword 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'EnableTransparency' 0
+    if (Get-Command Disable-MMAgent -ErrorAction SilentlyContinue) {
+        try {
+            Disable-MMAgent -MemoryCompression -PageCombining -ApplicationPreLaunch -ErrorAction Stop
+            Write-Log 'Disabled MMAgent MemoryCompression, PageCombining and ApplicationPreLaunch.'
+        } catch {
+            Write-Log ('MMAgent update skipped: ' + $_.Exception.Message)
+        }
+    }
+    foreach ($svc in @('WerSvc', 'DusmSvc')) {
+        $s = Get-Service -Name $svc -ErrorAction SilentlyContinue
+        if ($s) {
+            Stop-Service -Name $svc -Force -ErrorAction SilentlyContinue
+            Set-Service -Name $svc -StartupType Disabled -ErrorAction SilentlyContinue
+            Write-Log ("Disabled service: $svc")
+        }
+    }
+    Write-Log 'Low-RAM tweaks applied. Restart Windows for SvcHost merging and MMAgent changes to take full effect.'
+}
+
 $Actions = [ordered]@{
     'install-apps'             = @{ Group = 'Apps'; Title = 'Install apps with winget (browsers, media, games, tools, runtimes, Store apps)'; Run = { Invoke-InstallApps $Apps } }
     'store-reinstall'          = @{ Group = 'Apps'; Title = 'Reinstall Microsoft Store'; Run = { Invoke-StoreReinstall } }
@@ -465,6 +554,10 @@ $Actions = [ordered]@{
     'light-mode'               = @{ Group = 'Shell'; Title = 'Light mode (default)'; Run = { Set-DarkMode $false } }
     'clipboard-history-on'     = @{ Group = 'Shell'; Title = 'Clipboard history: on'; Run = { Set-ClipboardHistory $true } }
     'clipboard-history-off'    = @{ Group = 'Shell'; Title = 'Clipboard history: off (default)'; Run = { Set-ClipboardHistory $false } }
+    'ram-status'               = @{ Group = 'Performance'; Title = 'Memory / RAM status and top 15 processes'; Run = { Show-MemoryStatus } }
+    'low-ram-apply'            = @{ Group = 'Performance'; Title = 'Apply Low-RAM tweaks (SvcHost merge, MMAgent, background apps off)'; Run = { Apply-LowRamTweaks } }
+    'memory-compression-off'   = @{ Group = 'Performance'; Title = 'Memory Compression: off'; Run = { Set-MemoryCompression $false } }
+    'memory-compression-on'    = @{ Group = 'Performance'; Title = 'Memory Compression: on (default)'; Run = { Set-MemoryCompression $true } }
     'visual-performance'       = @{ Group = 'Performance'; Title = 'Visual effects: best performance'; Run = { Set-VisualEffects 'performance' } }
     'visual-default'           = @{ Group = 'Performance'; Title = 'Visual effects: let Windows choose (default)'; Run = { Set-VisualEffects 'default' } }
     'gaming-on'                = @{ Group = 'Performance'; Title = 'Gaming: Game Mode, GPU scheduling, High performance plan'; Run = { Set-GamingTweaks $true } }
@@ -486,29 +579,49 @@ $Actions = [ordered]@{
 function Invoke-ToolboxAction([string]$Name) {
     if (-not $Actions.Contains($Name)) { throw "Unknown action '$Name'. Run without -Action to see the menu." }
     Write-Log ("Action: $Name")
-    try { & $Actions[$Name].Run } catch { Write-Log ("Action $Name failed: " + $_.Exception.Message) }
-}
-
-if (-not (Test-Administrator)) {
-    Write-Host 'Run the @@TOOLBOX@@ as administrator.' -ForegroundColor Red
-    exit 1
-}
-
-if ($Action) { Invoke-ToolboxAction $Action; exit 0 }
-
-$names = @($Actions.Keys)
-while ($true) {
-    Write-Host ''
-    Write-Host '@@TOOLBOX@@  (Defender, WebView2 and Windows Update are locked and never changed here)' -ForegroundColor Cyan
-    $group = ''
-    for ($i = 0; $i -lt $names.Count; $i++) {
-        if ($Actions[$names[$i]].Group -ne $group) { $group = $Actions[$names[$i]].Group; Write-Host ('-- ' + $group) -ForegroundColor DarkCyan }
-        Write-Host ('{0,2}) {1}' -f ($i + 1), $Actions[$names[$i]].Title)
+    try {
+        & $Actions[$Name].Run
+    } catch {
+        Write-Log ("Action $Name failed: " + $_.Exception.Message)
     }
-    Write-Host ' 0) Exit'
-    $choice = Read-Host 'Choose'
-    $number = 0
-    if (-not [int]::TryParse($choice, [ref]$number)) { continue }
-    if ($number -eq 0) { break }
-    if ($number -ge 1 -and $number -le $names.Count) { Invoke-ToolboxAction $names[$number - 1] }
+}
+
+try {
+    if (-not (Test-Administrator)) {
+        Write-Host 'Run the @@TOOLBOX@@ as administrator (right-click Toolbox.cmd -> Run as administrator).' -ForegroundColor Red
+        if (-not $Action) { Read-Host 'Press Enter to exit' | Out-Null }
+        exit 1
+    }
+
+    if ($Action) {
+        Invoke-ToolboxAction $Action
+        exit 0
+    }
+
+    $names = @($Actions.Keys)
+    while ($true) {
+        try {
+            Write-Host ''
+            Write-Host '@@TOOLBOX@@  (Defender, WebView2 and Windows Update are locked and never changed here)' -ForegroundColor Cyan
+            $group = ''
+            for ($i = 0; $i -lt $names.Count; $i++) {
+                if ($Actions[$names[$i]].Group -ne $group) { $group = $Actions[$names[$i]].Group; Write-Host ('-- ' + $group) -ForegroundColor DarkCyan }
+                Write-Host ('{0,2}) {1}' -f ($i + 1), $Actions[$names[$i]].Title)
+            }
+            Write-Host ' 0) Exit'
+            $choice = Read-Host 'Choose'
+            if ($null -eq $choice) { break }
+            $number = 0
+            if (-not [int]::TryParse($choice.Trim(), [ref]$number)) { continue }
+            if ($number -eq 0) { break }
+            if ($number -ge 1 -and $number -le $names.Count) { Invoke-ToolboxAction $names[$number - 1] }
+        } catch {
+            Write-Log ('Menu error: ' + $_.Exception.Message)
+            Read-Host 'Press Enter to continue' | Out-Null
+        }
+    }
+} catch {
+    Write-Host ('Fatal Toolbox error: ' + $_.Exception.Message) -ForegroundColor Red
+    if (-not $Action) { Read-Host 'Press Enter to exit' | Out-Null }
+    exit 1
 }

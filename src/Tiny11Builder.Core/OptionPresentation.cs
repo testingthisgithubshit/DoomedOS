@@ -36,6 +36,8 @@ public static class OptionPresentation
         ["cleanup"] = "component store cleanup with ResetBase (smaller ISO)",
         ["hardware-bypass"] = "setup hardware requirement checks (TPM, Secure Boot, RAM)",
         ["gs-explorer"] = "Explorer extras (show file extensions, open This PC, hide recent items)",
+        ["gs-low-ram"] = "background RAM overhead (SvcHost merge, MMAgent, prefetch, background apps)",
+        ["gs-low-ram"] = "后台内存开销（SvcHost 合并、MMAgent、预读取与后台应用）",
         ["gs-visual-performance"] = "visual effects (best performance)",
         ["gs-wu-drivers-off"] = "driver updates through Windows Update",
         ["gs-defer-feature-updates"] = "feature updates (defer for 365 days)",

@@ -7,7 +7,7 @@ namespace Tiny11Builder.Core.Tests;
 public sealed class OptionTargetTests
 {
     // Concrete target sets of each edition as of fe812f0, before the duplicate targets were merged.
-    private static readonly Dictionary<string, int> BeforeCounts = new() { ["barebones"] = 242, ["compact"] = 150, ["superlite"] = 221 };
+    private static readonly Dictionary<string, int> BeforeCounts = new() { ["barebones"] = 252, ["compact"] = 150, ["superlite"] = 231 };
 
     [Fact]
     public void No_concrete_target_belongs_to_more_than_one_option()

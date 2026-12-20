@@ -208,7 +208,7 @@ public sealed partial class BuildEngine
         if (SetupInstaller.RequiresLegacy(s.Recipe))
             SetupInstaller.ApplyLegacy(s.Mount, s.Log);
         if (SetupMenu.Selected(s.Recipe))
-            SetupMenu.Write(s.Mount, SetupInstaller.RequiresLegacy(s.Recipe), s.Log);
+            SetupMenu.Write(s.Mount, SetupInstaller.RequiresLegacy(s.Recipe), s.Log, s.Image.Architecture);
             RecordSetupMenuOutcome(s, applied: true);
         await s.Dism.RunAsync(token, "/Unmount-Image", $"/MountDir:{s.Mount}", "/Commit").ConfigureAwait(false);
         s.Mounted = false;

@@ -56,7 +56,7 @@ public static class Editions
         "gs-store", "gs-inbox-tools", "gs-web-media", "t11-gaming-identity", "edge-files"
     ];
 
-    private static readonly string[] ShellTuning = ["gs-context-menu", "gs-taskbar", "gs-visual-performance", "gs-services-trim"];
+    private static readonly string[] ShellTuning = ["gs-context-menu", "gs-taskbar", "gs-visual-performance", "gs-services-trim", "gs-low-ram"];
 
     private static readonly string[] DeepTrim =
     [

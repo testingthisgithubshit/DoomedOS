@@ -99,6 +99,24 @@ try {
     Get-ChildItem -LiteralPath $layout -Filter '*.obj' -File | Remove-Item
     Assert-Executable $launcherOut $launcherName
 
+    # 2b. The native Win32 GUI Setup Boot Menu (injected into boot.wim when gs-setup-menu is selected).
+    $setupMenuDir = Join-Path $stage 'setupmenu'
+    New-Item -ItemType Directory -Path $setupMenuDir -Force | Out-Null
+    Copy-Item -LiteralPath (Join-Path $native 'branding.h') -Destination $setupMenuDir
+    Copy-Item -LiteralPath (Join-Path $root 'src\SetupMenu\setupmenu.c') -Destination $setupMenuDir
+    $smManifest = (Get-Content -LiteralPath (Join-Path $root 'src\SetupMenu\setupmenu.manifest') -Raw).Replace('@@PRODUCT@@', $product)
+    [IO.File]::WriteAllText((Join-Path $setupMenuDir 'setupmenu.manifest'), $smManifest, [Text.UTF8Encoding]::new($false))
+    $setupMenuOut = Join-Path $lib "$product.SetupMenu.exe"
+    $smBuild = 'call ' + $quote + $vcvars + $quote + ' ' + $vcTarget + ' >nul && cd /d ' + $quote + $setupMenuDir + $quote + ' && ' +
+        'cl /nologo /O1 /W4 /WX /GS /guard:cf /MT /DUNICODE /D_UNICODE setupmenu.c /Fe:' + $quote + $setupMenuOut + $quote + ' ' +
+        '/link /SUBSYSTEM:WINDOWS /MANIFEST:EMBED /MANIFESTUAC:NO /MANIFESTINPUT:setupmenu.manifest /GUARD:CF /DYNAMICBASE /NXCOMPAT user32.lib gdi32.lib shell32.lib advapi32.lib'
+    & cmd.exe /d /c $smBuild
+    if ($LASTEXITCODE -ne 0) { throw "Building the $Architecture SetupMenu GUI failed." }
+    $smBytes = [IO.File]::ReadAllBytes($setupMenuOut)
+    $smPe = [BitConverter]::ToInt32($smBytes, 60)
+    $smExpected = if ($Architecture -eq 'x64') { 0x8664 } else { 0xAA64 }
+    if ([BitConverter]::ToUInt16($smBytes, $smPe + 4) -ne $smExpected) { throw "$product.SetupMenu.exe has the wrong architecture." }
+
     # 3. Docs, recipes and third-party notices.
     Copy-Item -LiteralPath (Join-Path $root 'README.md'), (Join-Path $root 'NOTICE.md') -Destination $extras
     Copy-Item -LiteralPath (Join-Path $root 'docs') -Destination (Join-Path $extras 'docs') -Recurse

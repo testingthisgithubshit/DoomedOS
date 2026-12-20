@@ -49,7 +49,7 @@ public static class PostInstallCatalog
     ];
 
     private static readonly string[] ScriptOptions =
-        ["t11-telemetry", "gs-services-trim", "gs-print-spooler-off", "gs-hibernation-off", "gs-toolbox", "sec-defender-signatures"];
+        ["t11-telemetry", "gs-services-trim", "gs-low-ram", "gs-print-spooler-off", "gs-hibernation-off", "gs-toolbox", "sec-defender-signatures"];
 
     public static IReadOnlyList<string> TasksFor(string id) => id == "t11-telemetry" ? TelemetryTasks : [];
 
@@ -57,6 +57,7 @@ public static class PostInstallCatalog
     {
         "gs-services-trim" => RarelyUsedServices,
         "gs-print-spooler-off" => ["Spooler"],
+        "gs-low-ram" => ["WerSvc", "DusmSvc"],
         _ => []
     };
 
@@ -154,6 +155,13 @@ public static class PostInstallCatalog
                 case "gs-services-trim":
                 case "gs-print-spooler-off":
                     foreach (var service in ServicesFor(id)) text.AppendLine("Disable-ServiceSafely " + Quote(service));
+                    break;
+                case "gs-low-ram":
+                    foreach (var service in ServicesFor(id)) text.AppendLine("Disable-ServiceSafely " + Quote(service));
+                    text.AppendLine("if (Get-Command Disable-MMAgent -ErrorAction SilentlyContinue) {");
+                    text.AppendLine("  try { Disable-MMAgent -MemoryCompression -PageCombining -ApplicationPreLaunch -ErrorAction Stop; Log 'MMAgent: MemoryCompression, PageCombining and ApplicationPreLaunch disabled' }");
+                    text.AppendLine("  catch { Log \"MMAgent tweak skipped: $_\" }");
+                    text.AppendLine("}");
                     break;
                 case "gs-hibernation-off":
                     text.AppendLine("& powercfg.exe /hibernate off; Log \"Hibernation off (exit $LASTEXITCODE)\"");

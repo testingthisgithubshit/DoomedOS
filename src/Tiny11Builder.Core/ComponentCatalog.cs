@@ -370,6 +370,7 @@ public static class ComponentCatalog
     {
         if (option.Id == "cleanup") return "~0.5-1.5 GB (ResetBase)";
         if (option.Id == "gs-toolbox" || option.Id == SetupMenu.OptionId) return "adds ~0.1 MB";
+        if (option.Id == "gs-low-ram") return "RAM tweak, ~0 MB";
         if (OptionMB.TryGetValue(option.Id, out var mb)) return FormatMB(mb);
         return option.Kind == OptionKind.PostInstall ? "first-boot setting, ~0 MB" : RegistryOnlyLabel;
     }

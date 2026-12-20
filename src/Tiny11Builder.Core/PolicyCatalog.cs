@@ -117,6 +117,16 @@ public static class PolicyCatalog
                 // on Windows 11 build 26300. Widgets are hidden by the "widgets" policy (AllowNewsAndInterests) instead.
                 User(@"Software\Microsoft\Windows\CurrentVersion\Search", "SearchboxTaskbarMode", 1);
                 break;
+            case "gs-low-ram":
+                // Merge shared services into fewer svchost.exe processes on PCs with <= 64 GB RAM (67108864 KB = 0x04000000).
+                values.Add(new(PolicyHive.System, @"{ControlSet}\Control", "SvcHostSplitThresholdInKB", 0x04000000));
+                values.Add(new(PolicyHive.System, @"{ControlSet}\Control\Session Manager\Memory Management\PrefetchParameters", "EnablePrefetcher", 0));
+                values.Add(new(PolicyHive.System, @"{ControlSet}\Control\Session Manager\Memory Management\PrefetchParameters", "EnableSuperfetch", 0));
+                Machine(@"Policies\Microsoft\Windows\AppPrivacy", "LetAppsRunInBackground", 2);
+                User(@"Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications", "GlobalUserDisabled", 1);
+                Machine(@"Policies\Microsoft\Windows\DeliveryOptimization", "DODownloadMode", 0);
+                User(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "EnableTransparency", 0);
+                break;
             case "gs-visual-performance":
                 User(@"Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects", "VisualFXSetting", 3);
                 foreach (var effect in new[] { "AnimateMinMax", "ComboBoxAnimation", "ControlAnimations", "CursorShadow", "DropShadow",

@@ -813,6 +813,8 @@
     "Components.Total": "已选择：{0} 个组件，估计节省 {1}（安装后）（{2} 个服务/任务仅禁用）。",
     "Review.Savings": "估计节省（安装后大小，取整）：选项 {0}，额外组件 {1}，合计 {2}。",
     "Components.Necessary": "必要",
-    "Components.Optional": "可选"
+    "Components.Optional": "可选",
+    "Option.gs-low-ram.Title": "低内存优化（SvcHost 合并、MMAgent、预读取与后台应用）",
+    "Option.gs-low-ram.Description": "Ghost Spectre 风格空闲内存优化：在 64 GB 及以下内存合并 svchost 服务，首次启动禁用内存压缩/页面合并/应用预启动，关闭预读取/Superfetch、后台 UWP 应用、传递优化 P2P、透明效果以及 WerSvc/DusmSvc 服务。Defender、WebView2 与 Windows 更新保持锁定。"
   }
 }

@@ -57,4 +57,32 @@ public sealed class SetupMenuTests
         }
         finally { Directory.Delete(mount, true); }
     }
+
+    [Fact]
+    public void Writing_the_menu_uses_native_gui_exe_when_present_and_architecture_matches()
+    {
+        var mount = Path.Combine(Path.GetTempPath(), "t11-setupmenu-gui-" + Guid.NewGuid().ToString("N"));
+        var fakeExe = Path.Combine(Path.GetTempPath(), "t11-fake-gui-" + Guid.NewGuid().ToString("N") + ".exe");
+        Directory.CreateDirectory(Path.Combine(mount, "Windows", "System32"));
+        try
+        {
+            var pe = new byte[128];
+            BitConverter.GetBytes(64).CopyTo(pe, 60);
+            BitConverter.GetBytes((ushort)0x8664).CopyTo(pe, 68);
+            File.WriteAllBytes(fakeExe, pe);
+            var written = SetupMenu.Write(mount, legacy: true, _ => { }, targetArchitecture: "x64", guiExeSource: fakeExe);
+            Assert.Equal(3, written.Count);
+            var ini = File.ReadAllText(Path.Combine(mount, SetupMenu.WinPeShellRelativePath.Replace('\\', Path.DirectorySeparatorChar)), Encoding.ASCII);
+            Assert.Contains(Branding.SetupMenuExe + ", --legacy", ini);
+            Assert.True(File.Exists(Path.Combine(mount, SetupMenu.ExeRelativePath.Replace('\\', Path.DirectorySeparatorChar))));
+            // Mismatched architecture falls back to CMD safely.
+            var fallback = SetupMenu.Write(mount, legacy: false, _ => { }, targetArchitecture: "arm64", guiExeSource: fakeExe);
+            Assert.Equal(2, fallback.Count);
+        }
+        finally
+        {
+            if (Directory.Exists(mount)) Directory.Delete(mount, true);
+            if (File.Exists(fakeExe)) File.Delete(fakeExe);
+        }
+    }
 }

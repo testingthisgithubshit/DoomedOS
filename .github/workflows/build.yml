@@ -42,6 +42,18 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
+      - name: Verify Toolbox.ps1 PowerShell syntax (zero parse errors)
+        shell: pwsh
+        run: |
+          $raw = Get-Content -LiteralPath 'src\Tiny11Builder.Core\PostInstall\Toolbox.ps1' -Raw
+          $expanded = $raw.Replace('@@TOOLBOX@@', 'DoomedOS Toolbox').Replace('@@PRODUCT@@', 'DoomedOS')
+          $tokens = $null; $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseInput($expanded, [ref]$tokens, [ref]$errors)
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.ToString() }
+            throw "Toolbox.ps1 has $($errors.Count) PowerShell syntax error(s)."
+          }
+          Write-Output "Toolbox.ps1 parsed cleanly ($($tokens.Count) tokens, 0 errors)."
       - name: Run tests (includes locked-component guard, feature catalog and CLI tests)
         run: dotnet test .\tests\Tiny11Builder.Core.Tests\Tiny11Builder.Core.Tests.csproj -c Release --logger "trx;LogFileName=tests.trx"
       - uses: actions/upload-artifact@v4
@@ -119,6 +131,19 @@ jobs:
           "| --- | --- | --- |" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           New-Item -ItemType Directory artifacts\perf -Force | Out-Null
           .\scripts\measure-launch.ps1 -Exe (Join-Path $env:RELEASE_DIR "$env:PRODUCT.exe") -WindowProcess "$env:PRODUCT.App" -WarmRuns 5 -Label "$env:PRODUCT folder + launcher (ReadyToRun)" -Screenshot "$PWD\artifacts\perf\main-window.png" | Tee-Object artifacts\perf\launch.txt
+      - name: Screenshot the native Win32 GUI Setup Boot Menu
+        if: matrix.architecture == 'x64'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path "$PWD\artifacts\perf" -Force | Out-Null
+          $bmp = "$PWD\artifacts\perf\setup-menu.bmp"
+          $png = "$PWD\artifacts\perf\setup-menu.png"
+          & (Join-Path $env:RELEASE_DIR "lib\$env:PRODUCT.SetupMenu.exe") --screenshot $bmp
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $bmp)) { throw "SetupMenu screenshot failed." }
+          Add-Type -AssemblyName System.Drawing
+          $img = [System.Drawing.Image]::FromFile($bmp)
+          try { $img.Save($png, [System.Drawing.Imaging.ImageFormat]::Png) } finally { $img.Dispose() }
+          Remove-Item -LiteralPath $bmp -Force
       - name: Screenshot the choice steps (Compact edition)
         if: matrix.architecture == 'x64'
         shell: pwsh

@@ -6,7 +6,7 @@ Necessity: **Locked · Essential** = core parts kept by DoomedOS; **Necessary** 
 
 Locked items are never removed: Defender, WebView2, the servicing stack and anything that breaks updates, recovery or boot.
 
-Options: 74. Extra components: 65 removable, 15 locked.
+Options: 75. Extra components: 65 removable, 15 locked.
 
 ## Options (Choose, Ghost Spectre and Tiny11 Core steps)
 
@@ -57,6 +57,7 @@ Options: 74. Extra components: 65 removable, 15 locked.
 | GhostSpectre | gs-gamedvr | Game DVR background recording | Policy | registry only, ~0 MB |
 | GhostSpectre | gs-hibernation-off | Hibernation off | PostInstall | first-boot setting, ~0 MB |
 | GhostSpectre | gs-inbox-tools | Calculator, Notepad, Photos and Snipping Tool | App | ~130 MB |
+| GhostSpectre | gs-low-ram | Low-RAM optimization (SvcHost merge, MMAgent, prefetch, background apps) | Policy | RAM tweak, ~0 MB |
 | GhostSpectre | gs-memory-integrity-off | Memory Integrity (HVCI) off (warning) | Policy | registry only, ~0 MB |
 | GhostSpectre | gs-mrt-off | Malicious Software Removal Tool via Windows Update off (warning) | Policy | registry only, ~0 MB |
 | GhostSpectre | gs-print-spooler-off | Disable Print Spooler | PostInstall | first-boot setting, ~0 MB |

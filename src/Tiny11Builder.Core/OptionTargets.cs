@@ -43,6 +43,7 @@ public static class OptionTargets
         targets.AddRange(PostInstallCatalog.TasksFor(id).Select(t => "task:" + t.ToLowerInvariant()));
         targets.AddRange(PostInstallCatalog.ServicesFor(id).Select(s => "service:" + s.ToLowerInvariant()));
         if (id == "gs-hibernation-off") targets.Add("firstboot:powercfg-hibernate-off");
+        if (id == "gs-low-ram") targets.Add("firstboot:disable-mmagent");
         if (id == "gs-toolbox") targets.Add("add:toolbox");
         if (id == "sec-defender-signatures") targets.Add("firstboot:update-mpsignature");
         if (id == SetupMenu.OptionId) targets.Add("boot:setup-menu");
