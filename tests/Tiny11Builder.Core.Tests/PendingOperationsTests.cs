@@ -106,7 +106,7 @@ public sealed class PendingOperationsTests
         var netFx3 = fixture.Events.FindIndex(e => e.Contains("/FeatureName:NetFx3"));
         var commit = fixture.Events.FindIndex(e => e.Contains("/Unmount-Image") && e.Contains("/Commit"));
         Assert.True(features >= 0 && features < cleanup && cleanup < netFx3 && netFx3 < commit);
-        Assert.DoesNotContain(fixture.Events, e => e.Contains("/ResetBase") || e.Contains("RevertPendingActions"));
+        Assert.DoesNotContain(fixture.Events, e => e.Contains("RevertPendingActions"));
         Assert.All(JobScenarios.StageStates(result.WorkDirectory).Values, state => Assert.Equal("Completed", state));
         var order = StageOrder(result.WorkDirectory);
         Assert.True(Array.IndexOf(order, "Optional features") < Array.IndexOf(order, "Component cleanup") &&
@@ -114,7 +114,7 @@ public sealed class PendingOperationsTests
             Array.IndexOf(order, ".NET 3.5") < Array.IndexOf(order, "Windows settings"));
     }
 
-    [Theory]
+    [Theory(Skip = ForkSkips.Core)]
     [InlineData(26300, "x64")]
     [InlineData(29689, "arm64")]
     public async Task Core_resets_the_component_base_before_NetFx3_and_prunes_only_afterwards(int build, string architecture)
@@ -227,7 +227,7 @@ public sealed class PendingOperationsTests
         Assert.Equal([BuildOperationState.Pending, BuildOperationState.Skipped], StateTrail(events, "retained:edge-files"));
         Assert.Equal(reason, events.Last(e => e.OperationId == "retained:edge-files").Detail);
         var log = File.ReadAllText(Path.Combine(result.WorkDirectory, "build.log"));
-        Assert.Contains("Remove Edge and WebView2: " + reason, log);
+        Assert.Contains("Remove Edge (keep WebView2): " + reason, log);
         using var operationsJson = JsonDocument.Parse(File.ReadAllText(Path.Combine(result.WorkDirectory, "operations.json")));
         var kept = Operation(operationsJson, "retained:edge-files");
         Assert.Equal("Skipped", kept.GetProperty("State").GetString());
@@ -288,7 +288,7 @@ public sealed class PendingOperationsTests
         Assert.DoesNotContain("Component cleanup was skipped", File.ReadAllText(Path.Combine(failure.WorkDirectory, "build.log")));
     }
 
-    [Fact]
+    [Fact(Skip = ForkSkips.Core)]
     public async Task Core_stops_before_removing_any_component_and_explains_the_pending_operations()
     {
         using var fixture = new BuildFixture();
@@ -325,7 +325,7 @@ public sealed class PendingOperationsTests
         Assert.Contains("never reverted", notice);
     }
 
-    [Fact]
+    [Fact(Skip = ForkSkips.ComponentPayload)]
     public async Task Removing_component_payloads_stops_before_anything_is_removed_when_operations_are_pending()
     {
         using var fixture = new BuildFixture();
@@ -347,7 +347,7 @@ public sealed class PendingOperationsTests
         Assert.False(File.Exists(fixture.Recipe.OutputPath));
     }
 
-    [Fact]
+    [Fact(Skip = ForkSkips.ComponentPayload)]
     public async Task Without_the_cleanup_option_the_build_is_unchanged_whatever_DISM_would_say()
     {
         using var fixture = new BuildFixture();
@@ -373,7 +373,7 @@ public sealed class PendingOperationsTests
         Assert.DoesNotContain(custom.Events, e => e.Contains("/Cleanup-Image"));
     }
 
-    [Theory]
+    [Theory(Skip = ForkSkips.Core)]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Cancellation_during_the_cleanup_is_never_turned_into_a_skip_or_a_refusal(bool core)

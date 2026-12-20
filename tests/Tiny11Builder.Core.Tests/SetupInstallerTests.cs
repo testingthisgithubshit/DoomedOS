@@ -71,7 +71,7 @@ public sealed class SetupInstallerTests
         Assert.False(File.Exists(Path.Combine(mount, @"Windows\System32\winpeshl.ini")));
     }
 
-    [Theory]
+    [Theory(Skip = ForkSkips.Core)]
     [InlineData(false, 22621, "x64")]
     [InlineData(false, 26100, "arm64")]
     [InlineData(false, 26300, "x64")]
@@ -104,7 +104,7 @@ public sealed class SetupInstallerTests
         Assert.False(fixture.Registry.SetupCalled);
     }
 
-    [Fact]
+    [Fact(Skip = ForkSkips.Core)]
     public async Task Resuming_a_compressed_Core_job_from_before_the_setting_re_edits_Setup_without_recompressing()
     {
         using var fixture = new BuildFixture();

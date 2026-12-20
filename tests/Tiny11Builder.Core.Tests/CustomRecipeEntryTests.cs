@@ -9,7 +9,7 @@ namespace Tiny11Builder.Core.Tests;
 [SupportedOSPlatform("windows")]
 public sealed class CustomRecipeEntryTests
 {
-    [Theory]
+    [Theory(Skip = ForkSkips.Core)]
     [InlineData(true)]
     [InlineData(false)]
     public void Custom_entry_preserves_preset_selections_while_global_import_keeps_the_original_mode(bool useCustom)
@@ -37,7 +37,7 @@ public sealed class CustomRecipeEntryTests
         Assert.Equal(BuildMode.Custom, recipe.Mode);
         Assert.False(recipe.ReuseSourceInstallImage);
         Assert.True(recipe.ShrinkBootImage);
-        Assert.Equal(700000000, recipe.IsoSizeLimitBytes);
+        Assert.Null(recipe.IsoSizeLimitBytes); // no 700 MB cap without Core pruning
         Assert.True(recipe.CompactInstallation);
         Assert.NotEmpty(recipe.SelectedOptions);
         Assert.Empty(recipe.ExpertActions);

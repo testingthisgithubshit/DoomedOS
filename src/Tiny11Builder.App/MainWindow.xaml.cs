@@ -20,7 +20,9 @@ public sealed partial class MainWindow : Window
 {
     private readonly BuildEngine engine = new(new ProcessRunner(), new MediaSourceFactory(),
         new OfflineRegistry(), new ImageOperations(), new BuildHost());
-    private readonly List<OptionChoice> options = CleanupCatalog.Options.Select(o => new OptionChoice(o)).ToList();
+    // Options that would break a locked component (Defender, WebView2, servicing) are not offered at all.
+    private readonly List<OptionChoice> options = CleanupCatalog.Options
+        .Where(o => !LockedComponents.LockedOptionIds.Contains(o.Id)).Select(o => new OptionChoice(o)).ToList();
     private List<InventoryChoice> inventory = [];
     private ExpertAction[] pendingActions = [];
     private int? pendingImageIndex;
@@ -71,7 +73,7 @@ public sealed partial class MainWindow : Window
     private readonly LanguageCatalogs languageCatalogs;
     private string languagePreference = "system";
     private bool changingLanguage;
-    private readonly string dataDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tiny11Builder");
+    private readonly string dataDirectory = Branding.DataDirectory;
 
     public MainWindow()
     {
@@ -91,7 +93,7 @@ public sealed partial class MainWindow : Window
         UpdatePackagesList.ItemsSource = updatePackages.Items;
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleArea);
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(1200, 900));
+        RestoreScaleBeforeFirstFrame();   // window size and interface scale before the first frame
         AppWindow.Closing += (_, args) =>
         {
             if (!busy) return;
@@ -99,9 +101,12 @@ public sealed partial class MainWindow : Window
             ShowNotice("An operation is still running.", cancelRequested ? "It is being cancelled. Wait for it to stop before closing." :
                 UiText.Format("App.WaitBeforeClosing", CancelPrompts.ButtonLabel), InfoBarSeverity.Warning);
         };
-        WorkspaceBox.Text = @"C:\tiny11";
-        SupportPurpose.Text = ProjectSupport.Purpose;
-        OutputBox.Text = Path.Combine(WorkspaceBox.Text, $"tiny11-{DateTime.Now:yyyyMMdd-HHmmss}.iso");
+        WorkspaceBox.Text = @"C:\" + Branding.Name;
+        ApplyBranding();
+        StartUiTestIfRequested();
+        WindowIdentity.ApplyToWindow(WinRT.Interop.WindowNative.GetWindowHandle(this));
+        BuildEditionCards();
+        OutputBox.Text = Path.Combine(WorkspaceBox.Text, $"{Branding.IsoPrefix}-{DateTime.Now:yyyyMMdd-HHmmss}.iso");
         board.RefreshLanguage();
         BuildStages.ItemsSource = board.Stages;
         progressTimer.Tick += (_, _) => { FlushBuildProgress(); DrainDownload(); };
@@ -121,6 +126,8 @@ public sealed partial class MainWindow : Window
         ApplyContrast();
         ApplyMode();
         FilterOptions();
+        BuildStepLists();
+        BuildComponentList();
         GoStep(0);
         var args = Environment.GetCommandLineArgs();
         var restoreIndex = Array.IndexOf(args, "--restore");
@@ -141,6 +148,12 @@ public sealed partial class MainWindow : Window
             ShowNotice(UiText.Get("Language.SomeFilesUnavailable"), UiText.Get("Language.EnglishFallback"),
                 InfoBarSeverity.Warning, NoticeAction.CopyDetails,
                 languageProblem ?? string.Join("\n", languageCatalogs.Problems.Select(problem => problem.FileName + ": " + problem.Message)));
+        // Deferred until the first frame is up: probing DISM/servicing tools touches the disk and signatures.
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, ProbeServicingTools);
+    }
+
+    private void ProbeServicingTools()
+    {
         try
         {
             servicingTool = FindServicingTool();
@@ -155,10 +168,11 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private FrameworkElement[] Panels => [WelcomePanel, SourcePanel, CleanupPanel, SettingsPanel, ReviewPanel, BuildPanel];
+    private const int ComponentsStep = 5, ReviewStep = 7, BuildStep = 8;
+    private FrameworkElement[] Panels => [WelcomePanel, SourcePanel, CleanupPanel, GhostPanel, CorePanel, ComponentsPanel, SettingsPanel, ReviewPanel, BuildPanel];
     private BuildMode SelectedMode => (BuildMode)ModeChoice.SelectedIndex;
     private bool UsesCore => SelectedMode == BuildMode.Tiny11Core ||
-        (SelectedMode == BuildMode.Custom && CustomCoreCheck.IsOn);
+        false; // Core flavour is locked; the Tiny11 Core features step offers only the safe Core-style options.
     private static string HostArchitecture => RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "arm64" : "x64";
 
     private void OnContentSizeChanged(object sender, SizeChangedEventArgs args) => UpdateWelcomeLayout();
@@ -174,8 +188,8 @@ public sealed partial class MainWindow : Window
         var padding = ContentScroller.Padding;
         WelcomePanel.MinHeight = Math.Max(0, ContentScroller.ActualHeight - padding.Top - padding.Bottom);
         var stacked = ContentScroller.ActualWidth - padding.Left - padding.Right < 560;
-        ArrangeModeCards(ModeCards, [RegularModeCard, CoreModeCard, CustomModeCard], stacked);
-        ArrangeModeCards(RemovalModeCards, [Tiny11Selection, CoreSelection, CustomSelection], stacked);
+        ArrangeModeCards(ModeCards, [BarebonesCard, CompactCard, SuperliteCard, CustomModeCard], stacked);
+        ArrangeModeCards(RemovalModeCards, [CustomSelection], stacked);
         ArrangeSourceCards(ContentScroller.ActualWidth - padding.Left - padding.Right);
         ReviewCards.ColumnDefinitions[1].Width = stacked ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
         FrameworkElement[] review = [ReviewImageCard, ReviewModeCard, ReviewPathsCard, ReviewOptionsCard];
@@ -202,6 +216,10 @@ public sealed partial class MainWindow : Window
     {
         container.ColumnSpacing = stacked ? 0 : 16;
         container.RowSpacing = stacked ? 12 : 0;
+        for (var index = cards.Length; index < container.ColumnDefinitions.Count; index++)
+            container.ColumnDefinitions[index].Width = new GridLength(0);
+        for (var index = cards.Length; index < container.RowDefinitions.Count; index++)
+            container.RowDefinitions[index].Height = new GridLength(0);
         for (var index = 0; index < cards.Length; index++)
         {
             container.ColumnDefinitions[index].Width = index == 0 || !stacked ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
@@ -224,9 +242,10 @@ public sealed partial class MainWindow : Window
         StepNumber.Text = (value + 1).ToString(CultureInfo.InvariantCulture);
         StepNumber.Opacity = 0.10;
         UpdateWelcomeLayout();
+        UpdateToolsNotice();
         ContentScroller.ChangeView(null, 0, null, disableAnimation: true);
-        if (value == 4) UpdateReview();
-        if (value == 5) UpdateBuildDescription(CreateRecipe());
+        if (value == ReviewStep) UpdateReview();   // was 4/5 before the Ghost Spectre and Tiny11 Core steps were added
+        if (value == BuildStep) UpdateBuildDescription(CreateRecipe());
         UpdateNavigation();
         // A step change can hide the control that had focus; keyboard users should not lose their place.
         DispatcherQueue.TryEnqueue(() => RestoreFocus(focused));
@@ -236,29 +255,30 @@ public sealed partial class MainWindow : Window
     {
         if (!initialized) return;
         BackButton.IsEnabled = !busy && step > 0 && !completed;
-        BackButton.Visibility = step > 0 && !completed ? Visibility.Visible : Visibility.Collapsed;
+        BackButton.Visibility = Visibility.Collapsed;   // the footer Back button replaces the shell-row one
+        FooterBackButton.IsEnabled = BackButton.IsEnabled;
+        FooterBackButton.Visibility = step > 0 && !completed ? Visibility.Visible : Visibility.Collapsed;
         var expertReady = !RequiresExpertAcknowledgement || ExpertAccepted;
         var canAdvance = step switch
         {
             1 => image?.IsSupported == true,
-            2 => expertReady,
+            >= 2 and <= 4 => expertReady,
             _ => true
         };
         NextButton.IsEnabled = !busy && canAdvance;
         // After a build stops, the primary action says what it will do: start over, or continue the resume.
-        var retry = step == 5 && !completed && stoppedRun is not null;
+        var retry = step == BuildStep && !completed && stoppedRun is not null;
         var actionLabel = completed ? "Build another" : retry ? (stoppedRun == OperationKind.Resume ? "Resume again" : "Build again") : step switch
         {
-            0 => "Start", 1 => "Next", 2 => "Next", 3 => "Review", 4 => "Continue", _ => "Build"
+            0 => "Start", ReviewStep => "Continue", BuildStep => "Build", _ => "Next"
         };
         ActionLabel.Text = UiText.FromEnglish(actionLabel);
-        ActionLabel.FontSize = 32;
-        Grid.SetColumn(NextButton, 2);
         NextButton.HorizontalAlignment = HorizontalAlignment.Right;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(NextButton, ActionLabel.Text);
         NavigationHint.Text = StepNavigation.Hint(step, image?.IsSupported == true,
             expertReady);
         NavigationHint.Visibility = NavigationHint.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        UpdateFooterRiskConsent(!expertReady);
         StepRail.IsEnabled = !busy && !completed;
         for (var index = 0; index < StepRail.Items.Count; index++)
         {
@@ -272,11 +292,11 @@ public sealed partial class MainWindow : Window
         }
         LanguageChoice.IsEnabled = !busy && !modalOpen;
         RecoverButton.IsEnabled = !busy;
-        SupportButton.IsEnabled = !busy;
+        AboutButton.IsEnabled = !busy;
         ResumeButton.IsEnabled = !busy;
         ThemeChoice.IsEnabled = !busy && !HighContrast;
         // Advisory only: the checkpoint file's presence decides whether to offer Resume; the engine verifies it.
-        ResumeRunButton.Visibility = !busy && step == 5 && !completed && stoppedRun == OperationKind.Build && stoppedHasCheckpoint ?
+        ResumeRunButton.Visibility = !busy && step == BuildStep && !completed && stoppedRun == OperationKind.Build && stoppedHasCheckpoint ?
             Visibility.Visible : Visibility.Collapsed;
         CancelButton.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         CancelButton.IsEnabled = busy && !cancelRequested;
@@ -288,8 +308,8 @@ public sealed partial class MainWindow : Window
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(CancelButton, copy.Hint);
             ToolTipService.SetToolTip(CancelButton, copy.Hint);
         }
-        CancelHint.Visibility = busy && step == 5 && (running is OperationKind.Build or OperationKind.Resume) ? Visibility.Visible : Visibility.Collapsed;
-        ContentScroller.IsEnabled = !busy || (step == 5 && running is OperationKind.Build or OperationKind.Resume);
+        CancelHint.Visibility = busy && step == BuildStep && (running is OperationKind.Build or OperationKind.Resume) ? Visibility.Visible : Visibility.Collapsed;
+        ContentScroller.IsEnabled = !busy || (step == BuildStep && running is OperationKind.Build or OperationKind.Resume);
     }
 
     private async void OnRailChanged(object sender, SelectionChangedEventArgs args)
@@ -347,12 +367,12 @@ public sealed partial class MainWindow : Window
             completed = false;
             coreAcknowledged = false;
             UpdateModePresentation();
-            OutputBox.Text = Path.Combine(Path.GetDirectoryName(OutputBox.Text)!, $"tiny11-{DateTime.Now:yyyyMMdd-HHmmss}.iso");
+            OutputBox.Text = Path.Combine(Path.GetDirectoryName(OutputBox.Text)!, $"{Branding.IsoPrefix}-{DateTime.Now:yyyyMMdd-HHmmss}.iso");
             ResetBuildPage();
             GoStep(1);
             return;
         }
-        if (step == 5)
+        if (step == BuildStep)
         {
             await (stoppedRun == OperationKind.Resume && resumeJobFile is { } job ? ResumeJobAsync(job) : StartBuildAsync());
             return;
@@ -401,6 +421,7 @@ public sealed partial class MainWindow : Window
         Mode = SelectedMode, Flavor = UsesCore ? BuildFlavor.Core : BuildFlavor.Regular,
         CoreAcknowledged = coreAcknowledged, ExpertAcknowledged = ExpertAccepted,
         SelectedOptions = options.Where(o => o.Selected).Select(o => o.Option.Id).ToArray(),
+        Components = SelectedComponentIds,
         ExpertActions = inventory.Count > 0 ? inventory.Where(i => i.Selected).Select(i => i.Action).ToArray() : pendingActions,
         Compression = (Compression)CompressionChoice.SelectedIndex,
         CompactInstallation = CompactCheck.IsOn, EnableNetFx3 = NetFxCheck.IsOn,
@@ -549,9 +570,40 @@ public sealed partial class MainWindow : Window
         BuildBar.IsIndeterminate = false;
     }
 
+    private bool toolsNoticeDismissed;
+    private bool noticeIsTools;
+    private string toolsNoticeTitle = "";
+
+    private void OnToolsNoticeClosed(InfoBar sender, InfoBarClosedEventArgs args)
+    {
+        // Closed by the user (not hidden by leaving the step): stays closed.
+        if (noticeIsTools && step == 1) toolsNoticeDismissed = true;
+    }
+
+    /// <summary>
+    /// The "some installed image tools were skipped" warning concerns the Windows image step only. It is shown there as a
+    /// single line with a Details expander, and hidden on the other steps without being lost.
+    /// </summary>
+    private void UpdateToolsNotice()
+    {
+        if (!noticeIsTools || toolsNoticeDismissed) return;
+        if (step == 1)
+        {
+            if (!Notice.IsOpen) { Notice.Title = toolsNoticeTitle; Notice.IsOpen = true; }
+        }
+        else if (Notice.IsOpen) Notice.IsOpen = false;
+    }
+
     private void ShowNotice(string title, string message, InfoBarSeverity severity = InfoBarSeverity.Informational,
         NoticeAction action = NoticeAction.None, string? details = null)
     {
+        noticeIsTools = title == UiText.Get("Tools.SomeSkipped") || title == UiText.FromEnglish(UiText.Get("Tools.SomeSkipped"));
+        toolsNoticeTitle = UiText.FromEnglish(title);
+        if (noticeIsTools) { toolsNoticeDismissed = false; Notice.Closed -= OnToolsNoticeClosed; Notice.Closed += OnToolsNoticeClosed; }
+        NoticeDetails.Visibility = noticeIsTools && !string.IsNullOrWhiteSpace(details) ? Visibility.Visible : Visibility.Collapsed;
+        NoticeDetails.IsExpanded = false;
+        NoticeDetailsText.Text = details ?? "";
+        if (noticeIsTools) message = "";
         Notice.Title = UiText.FromEnglish(title);
         Notice.Message = ErrorText.Summary(UiText.FromEnglish(message), 400);
         Notice.Severity = severity;
@@ -567,6 +619,7 @@ public sealed partial class MainWindow : Window
         NoticeButton.Content = label;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(NoticeButton, label);
         Notice.IsOpen = true;
+        if (noticeIsTools && step != 1) Notice.IsOpen = false;
     }
 
     private void OnNoticeAction(object sender, RoutedEventArgs args)
@@ -668,50 +721,6 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async void OnSupport(object sender, RoutedEventArgs args)
-    {
-        if (busy || modalOpen || Root.XamlRoot is null) return;
-        modalOpen = true;
-        var previousFocus = CurrentFocus();
-        try
-        {
-            SupportDialog.XamlRoot = Root.XamlRoot;
-            SupportDialog.RequestedTheme = DialogTheme();
-            SupportError.IsOpen = false;
-            await SupportDialog.ShowAsync();
-        }
-        catch (Exception error)
-        {
-            ShowNotice("Support options could not be opened.", ErrorText.Reason(error),
-                InfoBarSeverity.Error, NoticeAction.CopyDetails, error.ToString());
-        }
-        finally
-        {
-            modalOpen = false;
-            RestoreFocus(previousFocus);
-        }
-    }
-
-    private async void OnSupportDestination(object sender, RoutedEventArgs args)
-    {
-        try
-        {
-            if (sender is not FrameworkElement { Tag: string tag } ||
-                !Enum.TryParse<SupportDestination>(tag, out var destination))
-                throw new InvalidDataException("This support link has no valid destination.");
-            var uri = ProjectSupport.Link(destination);
-            if (!await Windows.System.Launcher.LaunchUriAsync(uri))
-                throw new IOException($"Your browser could not open {uri}. No payment was made.");
-            SupportError.IsOpen = false;
-        }
-        catch (Exception error)
-        {
-            SupportError.Title = UiText.FromEnglish("Could not open the support page");
-            SupportError.Message = ErrorText.Reason(error);
-            SupportError.IsOpen = true;
-        }
-    }
-
     private async Task<string?> Pick(Func<Task<string?>> pick)
     {
         if (modalOpen) return null;
@@ -785,7 +794,7 @@ public sealed partial class MainWindow : Window
     {
         if (!ToolLocator.IsAdministrator)
         {
-            ShowNotice("Administrator privileges required.", "Close and reopen Tiny11Builder.exe, then approve the Windows administrator prompt.", InfoBarSeverity.Warning);
+            ShowNotice("Administrator privileges required.", $"Close and reopen {Branding.ExeName}, then approve the Windows administrator prompt.", InfoBarSeverity.Warning);
             return;
         }
         await RunOperation(OperationKind.Inspect, InspectSourceAsync);
@@ -795,7 +804,7 @@ public sealed partial class MainWindow : Window
     {
         if (!ToolLocator.IsAdministrator)
         {
-            ShowNotice("Image selected.", "Close and reopen Tiny11Builder.exe with administrator approval to inspect its editions.");
+            ShowNotice("Image selected.", $"Close and reopen {Branding.ExeName} with administrator approval to inspect its editions.");
             return;
         }
         Working("Inspecting the image…");
@@ -990,12 +999,14 @@ public sealed partial class MainWindow : Window
         foreach (var (label, text) in previousLabels) label.Text = UiText.Relocalize(previousLanguage, text);
         Notice.Title = UiText.Relocalize(previousLanguage, previousNoticeTitle);
         Notice.Message = UiText.Relocalize(previousLanguage, previousNoticeMessage);
-        SupportPurpose.Text = ProjectSupport.Purpose;
+        BuildEditionCards();
         ImageBadge.Text = image is null ? UiText.Get("Image.NoneSelected") : UiText.Format("Image.Badge", image.Name, image.Architecture, image.Version.Build);
         if (LatestDownloadDescription.Text == previousLanguage.Format("Download.DefaultDescription", HostArchitecture.ToUpperInvariant(), CultureInfo.CurrentUICulture.NativeName))
             LatestDownloadDescription.Text = UiText.Format("Download.DefaultDescription", HostArchitecture.ToUpperInvariant(), CultureInfo.CurrentUICulture.NativeName);
         SetLanguageChoices();
         foreach (var choice in options) choice.RefreshLanguage();
+        BuildStepLists();
+        BuildComponentList();
         foreach (var choice in inventory) choice.RefreshLanguage();
         board.RefreshLanguage();
         UpdateModePresentation();
@@ -1004,8 +1015,8 @@ public sealed partial class MainWindow : Window
         UpdateCounts();
         UpdatePackageButtons();
         HistoryCount.Text = StageSummary.Describe(board);
-        if (step == 4) UpdateReview();
-        if (step == 5) UpdateBuildDescription(CreateRecipe());
+        if (step == ReviewStep) UpdateReview();
+        if (step == BuildStep) UpdateBuildDescription(CreateRecipe());
         if (completed && result is { } built)
         {
             BuildHeading.Text = UiText.FromEnglish("ISO created");
@@ -1055,11 +1066,12 @@ public sealed partial class MainWindow : Window
     private void ApplyMode()
     {
         applyingMode = true;
+        // DoomedOS always edits individual changes: the upstream Tiny11 preset view is never shown.
+        if (ModeChoice.SelectedIndex != (int)BuildMode.Custom) ModeChoice.SelectedIndex = (int)BuildMode.Custom;
         var selected = CleanupCatalog.ForMode(SelectedMode);
         foreach (var choice in options) choice.Selected = selected.Contains(choice.Option.Id);
         foreach (var item in inventory) item.Selected = false;
         pendingActions = [];
-        CustomCoreCheck.IsOn = false;
         coreAcknowledged = false;
         ExpertConsent.IsChecked = false;
         NativePayloadConsent.IsChecked = false;
@@ -1088,8 +1100,6 @@ public sealed partial class MainWindow : Window
             _ => "Start with nothing selected, then choose what to remove or disable. You can also list individual components, including protected items."
         });
         SourceMode.Text = UiText.Format("Mode.Selected", (ModeChoice.SelectedItem as ComboBoxItem)?.Content);
-        MarkChoice(Tiny11Selection, SelectedMode == BuildMode.Tiny11);
-        MarkChoice(CoreSelection, SelectedMode == BuildMode.Tiny11Core);
         MarkChoice(CustomSelection, SelectedMode == BuildMode.Custom);
     }
 
@@ -1104,13 +1114,6 @@ public sealed partial class MainWindow : Window
         if (!initialized || applyingMode) return;
         UpdateCounts();
     }
-    private void OnCustomCoreChanged(object sender, RoutedEventArgs args)
-    {
-        if (!initialized || applyingMode) return;
-        coreAcknowledged = false;
-        UpdateModePresentation();
-        UpdateCounts();
-    }
     private void OnOptionFilterChanged(object sender, SelectionChangedEventArgs args) { if (initialized) FilterOptions(); }
     private void FilterOptions()
     {
@@ -1123,7 +1126,7 @@ public sealed partial class MainWindow : Window
         var custom = inventory.Count > 0 ? inventory.Count(i => i.Selected) : pendingActions.Length;
         SelectionCount.Text = UiText.Format("Removals.SelectionCount", options.Count(o => o.Selected), custom);
         ExpertCount.Text = UiText.Format("Inventory.Count", inventory.Count, custom);
-        var directGroups = SelectedMode == BuildMode.Custom && options.Any(option => option.Selected && option.Option.CustomOnly);
+        var directGroups = SelectedMode == BuildMode.Custom && options.Any(option => option.Selected && ChoiceSteps.IsDirectPayload(option.Option.Id));
         NativePayloadWarning.IsOpen = directGroups;
         NativePayloadConsent.Visibility = directGroups ? Visibility.Visible : Visibility.Collapsed;
         RecipeLimitPanel.Visibility = SelectedMode == BuildMode.Custom && recipeIsoSizeLimit is not null ? Visibility.Visible : Visibility.Collapsed;
@@ -1223,9 +1226,24 @@ public sealed partial class MainWindow : Window
         text.AppendLine(UpdatePackagesSummary(recipe));
         text.AppendLine();
         text.AppendLine(UiText.Get("Review.RemoveDisable"));
-        foreach (var option in options.Where(option => option.Selected)) text.AppendLine("  " + option.Title);
+        foreach (var step in Enum.GetValues<WizardStep>())
+        {
+            var picked = options.Where(option => option.Selected && OptionPresentation.StepOf(option.Option) == step).ToArray();
+            if (picked.Length == 0) continue;
+            text.AppendLine("  [" + UiText.GetOrEnglish("Step." + step, OptionPresentation.StepTitleEnglish(step)) + "]");
+            foreach (var group in Enum.GetValues<OptionGroup>())
+                foreach (var option in picked.Where(option => OptionPresentation.GroupOf(option.Option) == group))
+                    text.AppendLine("    " + option.Title + "  (" + option.Category + ")");
+        }
+        var components = ComponentCatalog.Selected(recipe.Components);
+        if (components.Count > 0)
+        {
+            text.AppendLine("  [" + UiText.GetOrEnglish("Step.RemoveComponents", "Remove components") + "]");
+            foreach (var item in components) text.AppendLine("    " + item.Title + "  (" + item.Kind + ", " + item.SizeLabel + ")");
+        }
         foreach (var action in recipe.ExpertActions) text.AppendLine($"  {action.Mode} {action.Kind}: {action.Identity}");
         text.AppendLine();
+        text.AppendLine(EstimatedSavings(recipe));
         text.AppendLine(UiText.Get("Review.UnselectedKept"));
         if (recipe.Flavor == BuildFlavor.Core) text.AppendLine(UiText.Get("Review.CoreWarning"));
         if (recipe.ExpertActions.Length > 0) text.AppendLine(UiText.Get("Review.ExpertWarning"));
@@ -1250,6 +1268,7 @@ public sealed partial class MainWindow : Window
         ReviewImage.Text = image?.Summary ?? UiText.Get("Image.NoneSelected");
         ReviewMode.Text = (ModeChoice.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "";
         ReviewRemovals.Text = UiText.Format("Review.RemovalCounts", recipe.SelectedOptions.Length, recipe.ExpertActions.Length) + "\n" +
+            EstimatedSavings(recipe) + "\n" +
             UiText.Get(UsesCore ? "Review.CoreEffects" : SelectedMode == BuildMode.Custom ? "Review.CustomEffects" : "Review.RegularEffects");
         ReviewPaths.Text = UiText.Format("Review.Paths", recipe.OutputPath, recipe.WorkspacePath);
         ReviewOptions.Text = UiText.Format("Review.Options", CompressionLabel(recipe.Compression), OnOff(recipe.TurboMode),
@@ -1430,7 +1449,7 @@ public sealed partial class MainWindow : Window
             if (p.Percent is double percent) BuildBar.Value = percent;
             else if (p.State == BuildOperationState.Completed) BuildBar.Value = 100;
             CurrentPercent.Text = BuildBar.IsIndeterminate ? "" : $"{BuildBar.Value:0}%";
-            if (step == 5 && phase >= 0)
+            if (step == BuildStep && phase >= 0)
             {
                 var stage = board.Stages[phase];
                 if (activePhase != phase && p.State is not BuildOperationState.Completed)
@@ -1734,10 +1753,10 @@ public sealed partial class MainWindow : Window
         servicingTool = FindServicingTool();
         applyingMode = true;
         ModeChoice.SelectedIndex = (int)CleanupCatalog.ModeForRecipe(recipe);
-        CustomCoreCheck.IsOn = recipe.Flavor == BuildFlavor.Core && SelectedMode == BuildMode.Custom;
         RecipeSelection.ApplyGroups(options, recipe.SelectedOptions);
         applyingMode = false;
         CompressionChoice.SelectedIndex = (int)recipe.Compression;
+        LoadComponents(recipe.Components);
         CompactCheck.IsOn = recipe.CompactInstallation;
         NetFxCheck.IsOn = recipe.EnableNetFx3;
         LocalAccountCheck.IsOn = recipe.PreferLocalAccount;
@@ -1772,7 +1791,7 @@ public sealed partial class MainWindow : Window
         if (busy || modalOpen) return;
         if (!ToolLocator.IsAdministrator)
         {
-            ShowNotice("Administrator privileges required.", "Close and reopen Tiny11Builder.exe with administrator approval to recover a workspace.", InfoBarSeverity.Warning);
+            ShowNotice("Administrator privileges required.", $"Close and reopen {Branding.ExeName} with administrator approval to recover a workspace.", InfoBarSeverity.Warning);
             return;
         }
         var path = await PickFile(".json");
@@ -1827,7 +1846,7 @@ public sealed partial class MainWindow : Window
         }
         if (!ToolLocator.IsAdministrator)
         {
-            ShowNotice("Administrator privileges required.", "Close and reopen Tiny11Builder.exe with administrator approval, then choose Resume build. Nothing was changed.", InfoBarSeverity.Warning);
+            ShowNotice("Administrator privileges required.", $"Close and reopen {Branding.ExeName} with administrator approval, then choose Resume build. Nothing was changed.", InfoBarSeverity.Warning);
             return;
         }
         if (!await Confirm("Resume this build?", ResumeSupport.Describe(original), "Resume")) return;
@@ -1846,7 +1865,7 @@ public sealed partial class MainWindow : Window
         await RunOperation(OperationKind.Resume, async token =>
         {
             completed = false;
-            GoStep(5);
+            GoStep(BuildStep);
             ResetBuildPage();
             UpdateBuildDescription(recipe);
             workDirectory = candidate.JobDirectory;
@@ -1911,7 +1930,7 @@ public sealed partial class MainWindow : Window
         var contrast = HighContrast;
         if (contrast == appliedContrast) return;
         appliedContrast = contrast;
-        StepNumber.Visibility = contrast ? Visibility.Collapsed : Visibility.Visible;
+        StepNumber.Visibility = Visibility.Collapsed;   // the giant step number was removed from the design
         ToolTipService.SetToolTip(ThemeChoice, contrast ? UiText.FromEnglish("Windows high contrast is on, so colors follow your system settings.") : null);
         ApplyTheme();
         UpdateNavigation();

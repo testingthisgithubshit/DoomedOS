@@ -27,11 +27,15 @@ public static class BuildProgressText
         "Prepare" or "Copy media" => 0,
         "Export edition" or "Mount" => 1,
         "Inventory" or "Integrate updates" or "Custom servicing" or "Remove apps" or "Optional features" or ".NET 3.5" or
-            "Windows settings" or "Component cleanup" or "Advanced payloads" or "Core pruning" or "Redundant data" => 2,
-        "Commit" or "Setup image" or ResumeCheckStage => 3,
-        "Compress" => 4,
-        "Create ISO" => 5,
-        "Verify output" => 6,
+            "Windows settings" or "Component cleanup" or "Advanced payloads" or "Core pruning" or "Redundant data" or
+            ProgressSections.Base => 2,
+        ProgressSections.GhostSpectre => 3,
+        ProgressSections.Tiny11Core => 4,
+        ProgressSections.BootImage or "Setup image" => 5,
+        "Commit" or ResumeCheckStage => 6,
+        "Compress" => 7,
+        "Create ISO" => 8,
+        "Verify output" => 9,
         _ => -1
     };
 
@@ -42,12 +46,14 @@ public static class BuildProgressText
         "Custom servicing" => (28, 32), "Remove apps" => (32, 44), "Optional features" => (44, 53),
         "Integrate updates" => (25, 28),
         ".NET 3.5" => (61, 63), "Windows settings" => (63, 65), "Component cleanup" => (53, 61),
-        "Advanced payloads" => (65, 68), "Core pruning" => (68, 72), "Redundant data" => (71, 72), "Commit" => (72, 77),
+        "Advanced payloads" => (65, 68), "Core pruning" => (68, 72), "Redundant data" => (71, 72),
+        ProgressSections.Base => (71, 72), ProgressSections.GhostSpectre => (71, 72), ProgressSections.Tiny11Core => (71, 72),
+        "Commit" => (72, 77),
         ResumeCheckStage => (72, 77),
+        ProgressSections.BootImage => (77, 80),
         "Setup image" => (77, 80), "Compress" => (80, 93), "Create ISO" => (93, 98),
         "Verify output" => (98, 100), _ => (0, 0)
-    };
-}
+    };}
 
 internal sealed record OperationRecord(string Id, string Stage, string Title, BuildOperationState State,
     string? Detail, double? DurationMilliseconds);
@@ -169,6 +175,40 @@ internal sealed class BuildOperationTracker(IProgress<BuildProgress>? progress, 
             throw;
         }
         finally { itemId = null; }
+    }
+
+    /// <summary>
+    /// Runs one item whose failure must not stop the build: a failure is recorded on the item and logged, and the
+    /// build continues. Cancellation still propagates. Returns false when the item failed.
+    /// </summary>
+    public async Task<bool> TryRunAsync(string id, string stage, string title, Func<Task> action, Action<Exception>? onFailure = null)
+    {
+        try
+        {
+            await RunAsync(id, stage, title, action).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            log($"WARNING: {title} failed and was skipped; the build continues. {error.Message}");
+            onFailure?.Invoke(error);
+            return false;
+        }
+    }
+
+    /// <summary>Records an item that was already carried out earlier in the pipeline as completed.</summary>
+    public void Complete(string id, string? detail)
+    {
+        if (!operations.ContainsKey(id)) throw new InvalidOperationException("Complete needs a planned operation: " + id);
+        lock (gate) durations.TryAdd(id, 0);   // recorded, not timed: it took no time of its own
+        Publish(id, BuildOperationState.Completed, detail);
+    }
+
+    /// <summary>Records an item that was carried out earlier but did not succeed.</summary>
+    public void FailItem(string id, string stage, string title, string reason)
+    {
+        if (!operations.ContainsKey(id)) Plan(id, stage, title);
+        Publish(id, BuildOperationState.Failed, reason);
     }
 
     public void Skip(string id, string stage, string title, string reason)

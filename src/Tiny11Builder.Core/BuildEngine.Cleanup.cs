@@ -24,9 +24,9 @@ public sealed partial class BuildEngine
         }
         try
         {
-            await s.Dism.RunAsync(token, s.Recipe.Flavor == BuildFlavor.Core ?
-                [$"/Image:{s.Mount}", "/Cleanup-Image", "/StartComponentCleanup", "/ResetBase"] :
-                [$"/Image:{s.Mount}", "/Cleanup-Image", "/StartComponentCleanup"]).ConfigureAwait(false);
+            // ResetBase on every build: superseded component versions are the largest removable payload in a fresh image
+            // (often 0.5-1.5 GB installed). Installed updates can no longer be uninstalled; servicing itself keeps working.
+            await s.Dism.RunAsync(token, [$"/Image:{s.Mount}", "/Cleanup-Image", "/StartComponentCleanup", "/ResetBase"]).ConfigureAwait(false);
         }
         catch (DismCommandException error) when (error.ExitCode == PendingOperationsExitCode)
         {

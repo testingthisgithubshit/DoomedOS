@@ -24,7 +24,11 @@ public sealed class OptionChoice(CleanupOption option, bool presetRemovesEdgeFil
 {
     private bool selected = option.Balanced;
     public CleanupOption Option { get; } = option;
-    public string Title => UiText.GetOrEnglish($"Option.{Option.Id}.Title", Option.Title);
+    /// <summary>Verb-first title: "Remove …", "Add …", "Turn off …" or "Use …", describing what ticking does.</summary>
+    public string Title => OptionPresentation.ActionTitle(Option, UiText.GetOrEnglish($"Option.{Option.Id}.Title", Option.Title),
+        UiText.Current.Info.Id, key => UiText.GetOrEnglish(key, OptionPresentation.EnglishVerb(
+            key.EndsWith("Remove", StringComparison.Ordinal) ? OptionAction.Remove : key.EndsWith("Add", StringComparison.Ordinal) ? OptionAction.Add :
+            key.EndsWith("Use", StringComparison.Ordinal) ? OptionAction.Use : OptionAction.TurnOff)));
     public string Description => presetRemovesEdgeFiles && Option.Id == "edge" ? UiText.Get("Preset.EdgePolicyWithFileRemoval") :
         UiText.GetOrEnglish($"Option.{Option.Id}.Description", Option.Description);
     public string Category => UiText.FromEnglish(Option.Category);
@@ -71,7 +75,8 @@ public sealed class BuildStageBoard
 {
     public BuildStageChoice[] Stages { get; } =
     [
-        new("Prepare media", "\uE8B7"), new("Export and mount", "\uE7C5"), new("Updates and removals", "\uE74D"),
+        new("Prepare media", "\uE8B7"), new("Export and mount", "\uE7C5"), new("Updates and removals", "\uE74D"), new("Ghost Spectre features", "\uE7C3"), new("Tiny11 Core features", "\uE90F"),
+        new("Setup boot image", "\uE7B8"),
         new("Commit image", "\uE74E"), new("Compress image", "\uE8B9"), new("Create ISO", "\uE958"), new("Verify output", "\uE73E")
     ];
 
@@ -288,7 +293,9 @@ public sealed class BuildOperationChoice(string id, string title, string stage) 
         get => state;
         set { if (Set(ref state, value)) Refresh(); }
     }
-    public string Status => UiText.Get(State switch
+    public string Status => State == BuildOperationState.Completed && FullDetail.StartsWith("Staged for first boot", StringComparison.Ordinal)
+        ? UiText.GetOrEnglish("Progress.StagedForFirstBoot", "Staged for first boot")
+        : UiText.Get(State switch
     {
         BuildOperationState.Running => "Progress.InProgress", BuildOperationState.Completed => "Progress.Done",
         BuildOperationState.Skipped => "Progress.Skipped", BuildOperationState.Failed => "Progress.Failed",

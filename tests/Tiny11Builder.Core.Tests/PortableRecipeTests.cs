@@ -26,7 +26,9 @@ public sealed class PortableRecipeTests
         Assert.Empty(profile.OutputPath);
         Assert.False(profile.ReuseSourceInstallImage);
         Assert.True(string.IsNullOrEmpty(profile.CustomSetupMediaPath));
-        Assert.Equal(BuildFlavor.Core, profile.Flavor);
+        // Locked fork: the extreme recipe no longer uses Core (Defender, WebView2 and servicing are kept).
+        Assert.Equal(BuildFlavor.Regular, profile.Flavor);
+        Assert.DoesNotContain("remove-wow64", profile.SelectedOptions);
         Assert.True(profile.ShrinkBootImage);
         Assert.NotEmpty(profile.SelectedOptions);
         var bound = RecipeSelection.BindPaths(profile, current);
@@ -46,7 +48,7 @@ public sealed class PortableRecipeTests
         RecipeSelection.ApplyGroups(choices, profile.SelectedOptions);
         Assert.Equal(profile.SelectedOptions.Order(), choices.Where(choice => choice.Selected).Select(choice => choice.Option.Id).Order());
         Assert.All(choices.Where(choice => !profile.SelectedOptions.Contains(choice.Option.Id)), choice => Assert.False(choice.Selected));
-        Assert.True(choices.Single(choice => choice.Option.Id == "remove-wow64").Selected);
+        Assert.False(choices.Single(choice => choice.Option.Id == "remove-wow64").Selected);
         Assert.True(choices.Single(choice => choice.Option.Id == "remove-desktop-netfx").Selected);
     }
 
@@ -69,7 +71,7 @@ public sealed class PortableRecipeTests
             WorkspacePath = @"C:\work", OutputPath = @"C:\out.iso", ImageIndex = 6 });
         Assert.Equal(profile.SelectedOptions, rebound.SelectedOptions);
         Assert.Equal(profile.SelectedOptions.Length, choices.Count(choice => choice.Selected));
-        Assert.Equal(700000000, rebound.IsoSizeLimitBytes);
+        Assert.Null(rebound.IsoSizeLimitBytes); // without Core pruning a 700 MB cap is not reachable
     }
 
     [Fact]
@@ -98,8 +100,8 @@ public sealed class PortableRecipeTests
     [Fact]
     public void Extreme_groups_are_not_added_to_either_existing_preset()
     {
-        Assert.Equal(38, CleanupCatalog.ForMode(BuildMode.Tiny11).Length);
-        Assert.Equal(36, CleanupCatalog.ForMode(BuildMode.Tiny11Core).Length);
+        Assert.Equal(37, CleanupCatalog.ForMode(BuildMode.Tiny11).Length);   // "copilot" policy merged into copilot-app/recall-feature
+        Assert.Equal(35, CleanupCatalog.ForMode(BuildMode.Tiny11Core).Length);
         Assert.All(CleanupCatalog.Options.Where(option => option.CustomOnly), option =>
         {
             Assert.DoesNotContain(option.Id, CleanupCatalog.ForMode(BuildMode.Tiny11));
@@ -121,7 +123,7 @@ public sealed class PortableRecipeTests
         var result = await fixture.Engine.BuildAsync(recipe, null, CancellationToken.None);
         Assert.True(File.Exists(result.IsoPath));
         Assert.Equal(recipe.SelectedOptions, fixture.Registry.LastRecipe!.SelectedOptions);
-        Assert.Contains("TrimCore", fixture.Events);
+        Assert.DoesNotContain("TrimCore", fixture.Events);
         Assert.Contains(fixture.Runner.Calls, args => args.Contains("/Bootable"));
         Assert.Contains(fixture.Runner.Calls, args => args.Contains("/Export-Image") && args.Contains("/Compress:recovery"));
         Assert.DoesNotContain(fixture.Runner.Calls, args => args.Any(arg => arg.Contains("cd700-26300.9457", StringComparison.OrdinalIgnoreCase)));

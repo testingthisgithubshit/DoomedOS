@@ -35,7 +35,7 @@ internal sealed class LanguageCatalog
 
     public static LanguageCatalog Parse(string json, LanguageCatalog? english = null)
     {
-        using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 8 });
+        using var document = JsonDocument.Parse(Tiny11Builder.Core.Branding.Expand(json), new JsonDocumentOptions { MaxDepth = 8 });
         var root = document.RootElement;
         if (root.ValueKind != JsonValueKind.Object) throw new InvalidDataException("A language file must be a JSON object.");
         var properties = new HashSet<string>(StringComparer.Ordinal);

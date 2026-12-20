@@ -7,7 +7,7 @@ public enum Compression { Recovery, Maximum, Fast }
 public enum CleanupPreset { Balanced, Minimal, Original, Custom }
 public enum BuildFlavor { Regular, Core }
 public enum BuildMode { Tiny11, Tiny11Core, Custom }
-public enum OptionKind { App, Feature, Capability, Policy, File }
+public enum OptionKind { App, Feature, Capability, Policy, File, PostInstall }
 public enum PolicyHive { Software, DefaultUser, System }
 public enum ImageItemKind { ProvisionedApp, SystemApp, Feature, Capability, Package, Service, ComponentPayload, FilePayload }
 public enum ExpertActionMode { Disable, Remove }
@@ -22,6 +22,10 @@ public sealed record CleanupOption(
     bool Balanced, bool Minimal, string[] Targets)
 {
     public bool CustomOnly { get; init; }
+    /// <summary>Where the option comes from: "Tiny11", "Ghost Spectre", "Fork" or empty for the upstream builder.</summary>
+    public string Origin { get; init; } = "";
+    /// <summary>Lowers a security default. Off by default, Custom-only, and needs the advanced-risk acknowledgement.</summary>
+    public bool WeakensSecurity { get; init; }
 }
 
 public sealed record WindowsImage(
@@ -35,7 +39,7 @@ public sealed record WindowsImage(
     public void Validate()
     {
         if (!Installation.Equals("Client", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Tiny11 Builder supports Windows 11 client images only. Windows Server images are not supported.");
+            throw new InvalidDataException(Branding.Name + " supports Windows 11 client images only. Windows Server images are not supported.");
         if (!IsSupported)
             throw new InvalidDataException(
                 "Choose a Windows 11 client image, build 22621 (22H2) or newer, in x64 or ARM64 format.");
@@ -70,7 +74,11 @@ public sealed record BuildRecipe
     public bool CoreAcknowledged { get; init; }
     public bool ExpertAcknowledged { get; init; }
     public ExpertAction[] ExpertActions { get; init; } = [];
-    public string[] SelectedOptions { get; init; } = [];
+    private string[] selectedOptions = [];
+    /// <summary>Ticked option ids. Merged (old) ids are replaced by their current owners, see <see cref="OptionAliases"/>.</summary>
+    public string[] SelectedOptions { get => selectedOptions; init => selectedOptions = OptionAliases.Normalize(value); }
+    /// <summary>Extra components from the "Remove components" step (<see cref="ComponentCatalog"/> ids).</summary>
+    public string[] Components { get; init; } = [];
     public string[] UpdatePackages { get; init; } = [];
     public bool EnableNetFx3 { get; init; }
     public bool CompactInstallation { get; init; } = true;
@@ -126,8 +134,24 @@ public sealed record BuildRecipe
             if (!packagePaths.Add(full)) throw new InvalidDataException("Duplicate Windows update package.");
         }
         foreach (var id in SelectedOptions)
+        {
+            if (OptionPresentation.LockedCoreItems.Any(item => item.Id == id) && !CleanupCatalog.Options.Any(o => o.Id == id))
+                throw new InvalidDataException($"Cleanup option '{id}' is locked: kept in DoomedOS.");
             if (!CleanupCatalog.Options.Any(o => o.Id == id))
                 throw new InvalidDataException($"Unknown cleanup option: {id}");
+        }
+        foreach (var id in Components ?? [])
+        {
+            var component = ComponentCatalog.Find(id) ?? throw new InvalidDataException($"Unknown component: {id}");
+            if (component.Locked) throw new InvalidDataException($"Component '{id}' is locked: {component.LockReason}");
+        }
+        if ((Components ?? []).Distinct(StringComparer.Ordinal).Count() != (Components ?? []).Length)
+            throw new InvalidDataException("Duplicate component.");
+        var risky = SelectedOptions.Where(id => CleanupCatalog.Options.First(o => o.Id == id).WeakensSecurity).ToArray();
+        if (risky.Length > 0 && (!ExpertAcknowledged || Mode is not (null or BuildMode.Custom)))
+            throw new InvalidDataException("Security-weakening options (" + string.Join(", ", risky) +
+                ") require Custom and the advanced-risk acknowledgement.");
+        LockedComponents.Enforce(this);
         if (SelectedOptions.Any(NativePayloadOptions.IsSelected) && (!ExpertAcknowledged || Mode is not (null or BuildMode.Custom)))
             throw new InvalidDataException("Direct payload groups require Custom and the advanced-risk acknowledgement.");
         if (Mode is BuildMode.Tiny11 or BuildMode.Tiny11Core &&

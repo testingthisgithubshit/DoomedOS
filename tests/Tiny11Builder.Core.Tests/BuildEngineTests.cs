@@ -28,14 +28,13 @@ public sealed class BuildEngineTests
             c.Contains("/WimFile:" + Path.Combine(fixture.Source, @"sources\install.wim")));
         Assert.Contains(fixture.Runner.Calls, c => c.Contains("/Export-Image") && c.Contains("/SourceIndex:1") &&
             c.Any(a => a.EndsWith(compression == Compression.Recovery ? "install.esd" : "install.wim")));
-        Assert.DoesNotContain(fixture.Runner.Calls, c => c.Contains("/ResetBase"));
         Assert.DoesNotContain(fixture.Runner.Calls, c => c.Any(a => a.StartsWith("/Image:") &&
             a[7..].Equals(fixture.Source, StringComparison.OrdinalIgnoreCase)));
         Assert.False(Directory.Exists(Path.Combine(result.WorkDirectory, "media")));
         Assert.Equal("completed", JsonSerializer.Deserialize<JobState>(File.ReadAllText(Path.Combine(result.WorkDirectory, "job.json")), JsonDefaults.Options)!.Status);
     }
 
-    [Fact]
+    [Fact(Skip = ForkSkips.Core)]
     public async Task Core_finishes_all_servicing_before_pruning_and_requires_no_servicing_afterward()
     {
         using var fixture = new BuildFixture();
@@ -54,12 +53,12 @@ public sealed class BuildEngineTests
         var messages = new List<BuildProgress>();
         await fixture.Engine.BuildAsync(fixture.Recipe with { SelectedOptions = ["recall-feature"] },
             new ImmediateProgress<BuildProgress>(messages.Add), CancellationToken.None);
-        Assert.Contains(messages, m => m.Message == "Recall optional feature" && m.State == BuildOperationState.Skipped &&
+        Assert.Contains(messages, m => m.Message == "Recall (feature and policy)" && m.State == BuildOperationState.Skipped &&
             m.Detail == "Not present in this image");
         Assert.DoesNotContain(fixture.Runner.Calls, c => c.Contains("/FeatureName:Recall"));
     }
 
-    [Fact]
+    [Fact(Skip = ForkSkips.ComponentPayload)]
     public async Task Custom_protected_services_and_component_payloads_are_allowed_after_acknowledgement()
     {
         using var fixture = new BuildFixture();
@@ -119,7 +118,7 @@ public sealed class BuildEngineTests
     public async Task Recipe_round_trip_preserves_exact_choices()
     {
         using var fixture = new BuildFixture();
-        var recipe = fixture.Recipe with { Flavor = BuildFlavor.Core, CoreAcknowledged = true,
+        var recipe = fixture.Recipe with { Flavor = BuildFlavor.Regular, // Core is locked out in this fork
             ExpertAcknowledged = true, ExpertActions = [new(ImageItemKind.Service, "Driver", ExpertActionMode.Disable)] };
         var file = Path.Combine(fixture.Root, "recipe.json");
         recipe.Write(file);
@@ -378,6 +377,15 @@ internal sealed class FakeRegistry : IOfflineRegistry
     public bool SetupCalled { get; private set; }
     public void Apply(string mount, BuildRecipe recipe, Action<string> log) => LastRecipe = recipe;
     public void ApplySetupBypass(string mount, Action<string> log) => SetupCalled = true;
+    /// <summary>When set, the first value of this option is refused the way Windows refused TaskbarDa.</summary>
+    public string? RefuseOption { get; set; }
+    public IReadOnlyList<RegistryWriteFailure> ApplyTolerant(string mount, BuildRecipe recipe, Action<string> log)
+    {
+        Apply(mount, recipe, log);
+        if (RefuseOption is null) return [];
+        var value = PolicyCatalog.ForOption(RefuseOption)[0];
+        return [new(RefuseOption, value.Hive, value.Key, value.Name, value.Value, "Access is denied.", value.Hive == PolicyHive.DefaultUser)];
+    }
 }
 internal sealed class FakeOperations(List<string> events) : IImageOperations
 {

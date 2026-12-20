@@ -1,12 +1,9 @@
-# Tiny11 Builder: usage and development
+# DoomedOS: usage and development (upstream walkthrough)
+
+> This guide comes from upstream Tiny11 Builder. In DoomedOS the main screen offers the Barebones / Compact / Superlite editions plus Custom, Tiny11 Core is not available, and the release is DoomedOS.exe + lib\\ + extras\\. See the [README](../README.md).
 
 Run the commands below from the repository root. For downloads, the video and
 screenshots, see the [project page](../README.md).
-
-Optional [project support](support.md) is available from **Support development**
-in the sidebar and on the successful-build page. The choices open only when
-clicked, never interrupt a build, and never unlock features. Payments happen
-on the selected provider's website, not inside the app.
 
 **WinUI 3 desktop application with a C# image builder.** Its step-by-step layout
 uses the [S9 WoA installer](https://github.com/ntdevlabs/exynos9810-woa) as a reference.
@@ -459,7 +456,7 @@ acquisition without execution. This is not a general unsigned-tool exception.
 ```powershell
 dotnet build .\Tiny11Builder.sln -c Release
 dotnet publish .\src\Tiny11Builder.App\Tiny11Builder.App.csproj -c Release -r win-x64 -p:Platform=x64 -o .\artifacts\Tiny11Builder-x64
-.\artifacts\Tiny11Builder-x64\Tiny11Builder.exe
+.\artifacts\Tiny11Builder-x64\DoomedOS.exe
 ```
 
 For ARM64 hosts:
@@ -471,7 +468,7 @@ dotnet publish .\src\Tiny11Builder.App\Tiny11Builder.App.csproj -c Release -r wi
 The app **always requires administrator privileges at startup**. Windows asks
 for UAC approval (or an administrator account's credentials) before opening it;
 declining means the app does not start. This is embedded in the executable,
-not an optional restart button or a UAC bypass. Launch `Tiny11Builder.exe`, not
+not an optional restart button or a UAC bypass. Launch `DoomedOS.exe`, not
 the managed DLL. Builds still require explicit confirmation and risk
 acknowledgements. File/folder pickers work in elevated apps.
 
@@ -498,7 +495,7 @@ Archives and SHA-256 files appear in `artifacts\release`. The script verifies
 the executable architecture, embedded administrator manifest and bundled
 runtime, and includes dependency license notices. It refuses to overwrite an
 existing archive for that version. Extract the entire ZIP into a folder and
-open `Tiny11Builder.exe`; copying just the EXE is not sufficient.
+open `DoomedOS.exe`; copying just the EXE is not sufficient.
 
 The current app version is **0.2.0**. Packages are unsigned,
 not Microsoft-certified Windows images. Review [NOTICE.md](../NOTICE.md) before
@@ -806,10 +803,3 @@ You will be asked during image creation if you want to enable .net 3.5 support!
 - maybe a GUI???
 
 And that's pretty much it for now!
-## ❤️ Support the Project
-
-If this project has helped you, please consider showing your support! A small donation helps me dedicate more time to projects like this.
-Thank you!
-
-**[Patreon](http://patreon.com/ntdev) | [PayPal](http://paypal.me/ntdev2) | [Ko-fi](http://ko-fi.com/ntdev)**
-Thanks for trying it and let me know how you like it!
